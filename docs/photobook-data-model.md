@@ -26,7 +26,7 @@ Representa una sesión fotográfica.
 | title | varchar(180) | requerido |
 | description | text | opcional |
 | event_date | date | opcional |
-| status | varchar(20) | Draft, Active, Archived |
+| status | varchar(20) | Draft, Active, Archived (Archived terminal) |
 | created_by | uuid | FK app_user |
 | created_at / updated_at | timestamptz | auditoría temporal |
 
@@ -55,6 +55,7 @@ Reglas:
 - La contraseña en claro se genera en backend y se entrega una sola vez.
 - La regeneración actualiza hash, incrementa versión y reinicia bloqueo/contador.
 - No se permite recuperar la contraseña anterior.
+- Archivar una sesión revoca la credencial e incrementa su versión; una sesión archivada no se puede reactivar mediante update.
 
 ### photobook_photo
 
@@ -128,7 +129,7 @@ La contraseña no se almacena en texto plano ni se registra en logs/auditoría. 
 
 ## 7. Funciones PostgreSQL previstas
 
-Todas reciben `p_accion varchar(20)` como primer parámetro:
+Todas reciben `p_accion varchar(20)` como primer parámetro. La función de sesión añade `p_clear_description` y `p_clear_event_date` para permitir limpiar explícitamente campos opcionales sin confundir NULL con ausencia de actualización:
 
 - `usp_photobook_session`: create (inserta sesión y acceso atómicamente), list, get, update, archive.
 - `usp_photobook_access`: list, regenerate, revoke, authenticate_lookup, login_failure, login_success.
@@ -177,4 +178,4 @@ Rollback:
 
 ## 11. Estado
 
-El modelo y los controles de seguridad de Fase 1 están incorporados en `dev`. El SQL sigue excluido de `schemaFiles` para impedir que un reinicio de producción lo aplique sin validación y autorización. No se ha ejecutado en PostgreSQL. No hay endpoints, UI ni operaciones MinIO Photobook implementadas.
+El modelo y los controles de seguridad de Fase 1 están incorporados en `dev`. Ejecutar `bash scripts/validate-photobook-phase1.sh` desde la raíz del repositorio en una estación local con Docker para validar la migración y los permisos en PostgreSQL 17 aislado. El SQL sigue excluido de `schemaFiles` para impedir que un reinicio de producción lo aplique sin validación y autorización. No se ha ejecutado en PostgreSQL. No hay endpoints, UI ni operaciones MinIO Photobook implementadas.
