@@ -273,3 +273,4 @@ networks:
   whatsapp-egress:
     driver: bridge
   minio-proxy:
+    internal: true
