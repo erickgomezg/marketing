@@ -144,6 +144,7 @@ El SQL está preparado como migración de Fase 1, pero no es contrato de producc
 - **Fase 3:** carga privada a MinIO, validación de firmas JPG/PNG/WebP, límite 20 MiB, metadatos y borrado implementados en `dev`.
 - **Fase 4:** login público con mensajes genéricos, rate limit, bloqueo DB, JWT de portal corto y cookie HttpOnly implementados en `dev`.
 - **Fase 5:** galería de cliente y URLs firmadas de 300 segundos implementadas en `dev`; Nginx proxifica los objetos por una red interna dedicada.
+- Las funciones SECURITY DEFINER registran eventos de creación/edición/archivo de sesión, regeneración de credenciales, intentos de acceso y carga/eliminación de fotografías en `photobook_audit_log`; el runtime no recibe DML directo sobre esa tabla.
 - **Fase 6:** pruebas unitarias y build frontend incluidos en GitHub Actions; faltan pruebas integrales de extremo a extremo y regresión en despliegue controlado.
 - GitHub Actions ha validado sintaxis del backend, pruebas unitarias de administración, frontend y seguridad PostgreSQL aislada. El workflow no modifica la infraestructura de producción.
 - La migración SQL sigue excluida de `schemaFiles`; no se ha aplicado a la base de datos real. El bucket privado y la cuenta de servicio MinIO dedicados todavía no se han aprovisionado.
