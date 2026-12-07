@@ -39,7 +39,7 @@ export class PostgresPhotobookRepository {
   async regenerateAccess(values) {
     return first(await executeFunction('usp_photobook_access', [
       'regenerate', values.actorUserId, values.accessId, values.sessionId,
-      null, values.passwordHash, null, null, 900, 5,
+      null, values.passwordHash, values.expiresAt, null, 900, 5,
     ]));
   }
   async lookupAccess(username) {
