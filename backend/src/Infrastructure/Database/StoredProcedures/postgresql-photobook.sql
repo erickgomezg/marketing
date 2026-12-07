@@ -2,7 +2,7 @@
 -- PHOTOBOOK — BORRADOR DE ESQUEMA Y FUNCIONES
 -- PostgreSQL 17 | NO EJECUTAR EN PRODUCCIÓN
 --
--- Estado: diseño revisado; pendiente de pruebas en DB aislada y auditoría grants.
+-- Estado: Fase 1 validada en PostgreSQL 17 aislado; no aplicar en producción sin autorización.
 -- No está incluido en initialize.js.
 -- Una sesión tiene exactamente un username/password compartido.
 -- Las contraseñas se generan y hashean en backend (Argon2id).
@@ -21,7 +21,7 @@ $pb$;
 ALTER ROLE photobook_owner NOLOGIN NOINHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION;
 GRANT USAGE ON SCHEMA public TO photobook_owner;
 GRANT CREATE ON SCHEMA public TO photobook_owner;
-GRANT SELECT (user_id, is_active, role) ON public.app_user TO photobook_owner;
+GRANT SELECT (user_id, is_active, role), REFERENCES (user_id) ON public.app_user TO photobook_owner;
 
 CREATE TABLE IF NOT EXISTS public.photobook_session (
   session_id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
