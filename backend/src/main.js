@@ -56,7 +56,7 @@ app.use('/auth/invitation/validate', createRateLimiter({ windowMs: 15 * 60 * 100
 app.use('/auth/invitation/accept', createRateLimiter({ windowMs: 15 * 60 * 1000, max: 10 }));
 app.use('/integrations/meta/connect', createRateLimiter({ windowMs: 15 * 60 * 1000, max: 10 }));
 app.use('/photobook/sessions', createRateLimiter({ windowMs: 15 * 60 * 1000, max: 60 }));
-app.use('/photobook/sessions', createRateLimiter({ windowMs: 60 * 60 * 1000, max: 12 }));
+app.use('/photobook/sessions', createRateLimiter({ windowMs: 60 * 60 * 1000, max: 120 }));
 app.use('/photobook/public/login', createRateLimiter({ windowMs: 15 * 60 * 1000, max: 5 }));
 
 const authRepository = new PostgresAuthRepository();
