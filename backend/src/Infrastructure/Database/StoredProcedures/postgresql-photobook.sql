@@ -146,7 +146,14 @@ BEGIN
   ELSIF p_accion = 'archive' THEN
     UPDATE public.photobook_session SET status = 'Archived', updated_at = now()
      WHERE session_id = p_session_id RETURNING * INTO r;
-    IF FOUND THEN RETURN NEXT to_jsonb(r); END IF;
+    IF FOUND THEN
+      UPDATE public.photobook_access
+         SET revoked_at = coalesce(revoked_at, now()),
+             credential_version = credential_version + 1,
+             updated_at = now()
+       WHERE session_id = p_session_id;
+      RETURN NEXT to_jsonb(r);
+    END IF;
     RETURN;
   END IF;
   RAISE EXCEPTION USING ERRCODE = '22023', MESSAGE = 'Unknown session action';
@@ -193,10 +200,9 @@ BEGIN
            credential_version = credential_version + 1,
            failed_attempts = 0,
            locked_until = NULL,
-           revoked_at = NULL,
            expires_at = p_expires_at,
            updated_at = now()
-     WHERE access_id = p_access_id
+     WHERE access_id = p_access_id AND revoked_at IS NULL
      RETURNING * INTO r;
     IF FOUND THEN RETURN NEXT to_jsonb(r) - 'password_hash'; END IF;
     RETURN;
