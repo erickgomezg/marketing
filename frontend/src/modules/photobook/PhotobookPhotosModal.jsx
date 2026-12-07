@@ -3,7 +3,7 @@ import { ImagePlus, Trash2, X, ExternalLink } from 'lucide-react';
 import { Card } from '../../components/common/UI.jsx';
 import './PhotobookPhotosModal.css';
 
-export default function PhotobookPhotosModal({ session, onClose }) {
+export default function PhotobookPhotosModal({ session, onClose, readOnly = false }) {
   const [photos, setPhotos] = useState([]);
   const [loading, setLoading] = useState(true);
   const [uploading, setUploading] = useState(false);
@@ -61,10 +61,10 @@ export default function PhotobookPhotosModal({ session, onClose }) {
         <button className="icon-button" onClick={onClose} aria-label="Cerrar"><X size={18} /></button>
       </div>
       {notice && <div className="inline-notice" role="status">{notice}<button onClick={() => setNotice('')}>Cerrar</button></div>}
-      <label className="photobook-upload-button">
+      {!readOnly && <label className="photobook-upload-button">
         <ImagePlus size={17} />{uploading ? 'Cargando fotografías…' : 'Agregar fotografías'}
         <input type="file" accept="image/jpeg,image/png,image/webp" multiple disabled={uploading} onChange={upload} />
-      </label>
+      </label>}
       {loading ? <div className="page-loading">Cargando fotografías…</div> : photos.length === 0
         ? <Card className="photobook-photos-empty"><ImagePlus size={24} /><strong>Esta sesión aún no tiene fotografías</strong><span>Agrega archivos para preparar la galería del cliente.</span></Card>
         : <div className="photobook-photo-grid">{photos.map((photo) => <article className="photobook-photo-item" key={photo.photoId}>
