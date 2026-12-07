@@ -13,6 +13,8 @@ const WhatsAppPage = lazy(() => import('../modules/whatsapp/WhatsAppPage.jsx'));
 const ConnectionsPage = lazy(() => import('../modules/connections/ConnectionsPage.jsx'));
 const UsersPage = lazy(() => import('../modules/users/UsersPage.jsx'));
 const PhotobookPage = lazy(() => import('../modules/photobook/PhotobookPage.jsx'));
+const PhotobookPortalLoginPage = lazy(() => import('../modules/photobook/PhotobookPortalLoginPage.jsx'));
+const PhotobookPortalGalleryPage = lazy(() => import('../modules/photobook/PhotobookPortalGalleryPage.jsx'));
 const SettingsPage = lazy(() => import('../modules/settings/SettingsPage.jsx'));
 
 function Login({ onLogin, notice = '' }) {
@@ -59,6 +61,7 @@ export default function App() {
       .then((profile) => { setUser(profile); setStatus('authenticated'); })
       .catch(() => setStatus('anonymous'));
   }, []);
+  if (['/photobook/login', '/photobook/gallery'].includes(window.location.pathname)) return <Suspense fallback={<div className="page-loading">Cargando Photobook…</div>}><Routes><Route path="/photobook/login" element={<PhotobookPortalLoginPage />} /><Route path="/photobook/gallery" element={<PhotobookPortalGalleryPage />} /><Route path="*" element={<Navigate to="/photobook/login" replace />} /></Routes></Suspense>;
   if (status === 'loading') return <div className="page-loading"><span className="loading-spinner" /><span>Validando sesión…</span></div>;
   if (status === 'anonymous') return <Routes><Route path="/accept-invitation" element={<AuthFlowPage />} /><Route path="/forgot-password" element={<AuthFlowPage />} /><Route path="/reset-password" element={<AuthFlowPage />} /><Route path="*" element={<Login notice={authNotice} onLogin={(profile) => { setAuthNotice(''); setUser(profile); setStatus('authenticated'); }} />} /></Routes>;
   return <AppShell activeAccount={activeAccount} onAccountChange={setActiveAccount} user={user} onLogout={logout}>
