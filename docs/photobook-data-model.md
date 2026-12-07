@@ -1,6 +1,6 @@
 # Photobook — Modelo de datos y migración
 
-**Estado:** modelo y controles de Fase 1 implementados en `dev`; SQL pendiente de validación aislada.  
+**Estado:** modelo y controles de Fase 1 validados en PostgreSQL aislado; Fase 2 administrativa incorporada en `dev`; migración real aún no aplicada.  
 **Motor:** PostgreSQL 17.  
 **Fecha:** 2026-12-07.
 
@@ -178,4 +178,8 @@ Rollback:
 
 ## 11. Estado
 
-El modelo y los controles de seguridad de Fase 1 están incorporados en `dev`. Ejecutar `bash scripts/validate-photobook-phase1.sh` desde la raíz del repositorio en una estación local con Docker para validar la migración y los permisos en PostgreSQL 17 aislado. El SQL sigue excluido de `schemaFiles` para impedir que un reinicio de producción lo aplique sin validación y autorización. No se ha ejecutado en PostgreSQL. No hay endpoints, UI ni operaciones MinIO Photobook implementadas.
+- La migración y los permisos de Fase 1 pasaron la validación aislada en PostgreSQL 17 mediante `scripts/validate-photobook-phase1.sh`.
+- Fase 2 incluye endpoints administrativos y UI en `dev`; todas las rutas exigen JWT y rol `Administrador`.
+- El SQL sigue excluido de `schemaFiles`. No se ha aplicado a la base de datos de producción.
+- El workflow `.github/workflows/photobook-phase1-validation.yml` ejecuta las pruebas unitarias del servicio, comprobaciones de sintaxis y validación de PostgreSQL aislado.
+- No se han creado bucket ni cuenta de servicio MinIO. Carga de fotos, portal, galería y validación integral siguen pendientes.
