@@ -42,4 +42,52 @@ export class PostgresPhotobookRepository {
       null, values.passwordHash, null, null, 900, 5,
     ]));
   }
+  async lookupAccess(username) {
+    return first(await executeFunction('usp_photobook_access', [
+      'authenticate_lookup', null, null, null, username, null, null, null, 900, 5,
+    ]));
+  }
+
+  async loginFailure(username) {
+    await executeFunction('usp_photobook_access', [
+      'login_failure', null, null, null, username, null, null, null, 900, 5,
+    ]);
+  }
+
+  async loginSuccess(accessId) {
+    await executeFunction('usp_photobook_access', [
+      'login_success', null, accessId, null, null, null, null, null, 900, 5,
+    ]);
+  }
+
+  async createPhoto(values) {
+    return first(await executeFunction('usp_photobook_photo', [
+      'create', values.actorUserId, null, values.sessionId, values.objectKey,
+      values.originalFilename, values.contentType, values.sizeBytes, null, null, 0,
+    ]));
+  }
+
+  async listPhotos(actorUserId, sessionId) {
+    return (await executeFunction('usp_photobook_photo', [
+      'list', actorUserId, null, sessionId, null, null, null, null, null, null, 0,
+    ])).recordset;
+  }
+
+  async deletePhoto(actorUserId, photoId) {
+    return first(await executeFunction('usp_photobook_photo', [
+      'delete', actorUserId, photoId, null, null, null, null, null, null, null, 0,
+    ]));
+  }
+
+  async listGallery(claims) {
+    return (await executeFunction('usp_photobook_gallery', [
+      'list', claims.accessId, claims.sessionId, claims.version, null,
+    ])).recordset;
+  }
+
+  async getGalleryPhoto(claims) {
+    return first(await executeFunction('usp_photobook_gallery', [
+      'photo', claims.accessId, claims.sessionId, claims.version, claims.photoId,
+    ]));
+  }
 }
