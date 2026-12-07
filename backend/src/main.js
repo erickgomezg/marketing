@@ -20,6 +20,10 @@ import { OutboxEncryptor } from './Infrastructure/Security/OutboxEncryptor.js';
 import { SmtpEmailProvider } from './Infrastructure/Providers/SmtpEmailProvider.js';
 import { EmailOutboxDispatcher } from './Application/Services/EmailOutboxDispatcher.js';
 import { UserAdministrationService } from './Application/Services/UserAdministrationService.js';
+import { SqlAgentProjectRepository } from './Infrastructure/Repositories/SqlAgentProjectRepository.js';
+import { AgentHubProjectService } from './Application/Services/AgentHubProjectService.js';
+import { createAgentHubProjectController } from './Presentation/Controllers/AgentHubProjectController.js';
+import { createAgentHubRoutes } from './Presentation/Routes/agentHubRoutes.js';
 
 const app = express();
 app.use(express.json({ limit: '256kb' }));
@@ -40,6 +44,9 @@ const userAdministration = new UserAdministrationService({ userRepository, token
 const authController = createAuthController({ loginWithPassword, userAdministration });
 app.use('/auth', createAuthRoutes({ googleLogin, googleProvider: new GoogleOAuthProvider(), authController }));
 app.use('/access', createAccessRoutes({ accessService: new AccessService({ accessRepository: new SqlAccessRepository(), userRepository, userAdministration }), authenticate, requireAdministrator }));
+const agentHubProjectService = new AgentHubProjectService({ projectRepository: new SqlAgentProjectRepository() });
+const agentHubProjectController = createAgentHubProjectController({ projectService: agentHubProjectService });
+app.use('/agent-hub', createAgentHubRoutes({ projectController: agentHubProjectController, authenticate, requireAdministrator }));
 const port = Number(process.env.API_PORT || 3000);
 const adapters = {
   sqlserver: createSqlServerAdapter(),
