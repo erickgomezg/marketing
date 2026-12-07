@@ -1,0 +1,92 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Ejecutar sólo en una estación local de desarrollo. Nunca apunta al stack
+# Docker Compose del proyecto ni a la base de datos de producción.
+ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+CONTAINER="photobook-phase1-validation-$$"
+PORT="${PHOTOBOOK_TEST_PORT:-55439}"
+IMAGE="${PHOTOBOOK_POSTGRES_IMAGE:-postgres:17-alpine}"
+SQL_DIR="$ROOT_DIR/backend/src/Infrastructure/Database/StoredProcedures"
+
+cleanup() {
+  docker rm -f "$CONTAINER" >/dev/null 2>&1 || true
+}
+trap cleanup EXIT
+
+if ! command -v docker >/dev/null 2>&1; then
+  echo "ERROR: Docker es necesario para esta validación local." >&2
+  exit 1
+fi
+
+echo "[1/5] Iniciando PostgreSQL aislado ($IMAGE) en 127.0.0.1:$PORT..."
+docker run -d --name "$CONTAINER" \
+  --memory=384m --cpus=1 \
+  -e POSTGRES_USER=app_user \
+  -e POSTGRES_PASSWORD=photobook-local-only \
+  -e POSTGRES_DB=photobook_validation \
+  -p "127.0.0.1:$PORT:5432" \
+  "$IMAGE" >/dev/null
+
+for attempt in $(seq 1 40); do
+  if docker exec "$CONTAINER" pg_isready -U app_user -d photobook_validation >/dev/null 2>&1; then
+    break
+  fi
+  if [ "$attempt" -eq 40 ]; then
+    echo "ERROR: PostgreSQL de validación no inició." >&2
+    exit 1
+  fi
+  sleep 1
+done
+
+echo "[2/5] Creando fixture mínimo equivalente a app_user y runtime..."
+docker exec -i "$CONTAINER" psql -v ON_ERROR_STOP=1 -U app_user -d photobook_validation <<'SQL'
+CREATE TABLE public.app_user (
+  user_id uuid PRIMARY KEY,
+  is_active boolean NOT NULL DEFAULT true,
+  role varchar(30) NOT NULL CHECK (role IN ('Administrador', 'Viewer'))
+);
+INSERT INTO public.app_user(user_id, is_active, role)
+VALUES ('11111111-1111-4111-8111-111111111111', true, 'Administrador');
+
+CREATE ROLE ai_marketing_app LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION
+  PASSWORD 'photobook-local-only';
+GRANT USAGE ON SCHEMA public TO ai_marketing_app;
+SQL
+
+echo "[3/5] Aplicando el modelo Photobook..."
+docker exec -i "$CONTAINER" psql -v ON_ERROR_STOP=1 -U app_user -d photobook_validation \
+  < "$SQL_DIR/postgresql-photobook.sql"
+
+echo "[4/5] Simulando los grants generales actuales y la excepción Photobook del inicializador..."
+docker exec -i "$CONTAINER" psql -v ON_ERROR_STOP=1 -U app_user -d photobook_validation <<'SQL'
+GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO ai_marketing_app;
+GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO ai_marketing_app;
+GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA public TO ai_marketing_app;
+
+REVOKE ALL ON public.photobook_session, public.photobook_access,
+  public.photobook_photo, public.photobook_audit_log FROM ai_marketing_app;
+
+REVOKE EXECUTE ON FUNCTION public.usp_photobook_session(varchar, uuid, uuid, varchar, text, date, varchar, varchar, varchar, boolean, boolean) FROM PUBLIC, ai_marketing_app;
+REVOKE EXECUTE ON FUNCTION public.usp_photobook_access(varchar, uuid, uuid, uuid, varchar, varchar, timestamptz, integer, integer, integer) FROM PUBLIC, ai_marketing_app;
+REVOKE EXECUTE ON FUNCTION public.usp_photobook_photo(varchar, uuid, uuid, uuid, varchar, varchar, varchar, bigint, integer, integer, integer) FROM PUBLIC, ai_marketing_app;
+REVOKE EXECUTE ON FUNCTION public.usp_photobook_gallery(varchar, uuid, uuid, integer, uuid) FROM PUBLIC, ai_marketing_app;
+
+GRANT EXECUTE ON FUNCTION public.usp_photobook_session(varchar, uuid, uuid, varchar, text, date, varchar, varchar, varchar, boolean, boolean) TO ai_marketing_app;
+GRANT EXECUTE ON FUNCTION public.usp_photobook_access(varchar, uuid, uuid, uuid, varchar, varchar, timestamptz, integer, integer, integer) TO ai_marketing_app;
+GRANT EXECUTE ON FUNCTION public.usp_photobook_photo(varchar, uuid, uuid, uuid, varchar, varchar, varchar, bigint, integer, integer, integer) TO ai_marketing_app;
+GRANT EXECUTE ON FUNCTION public.usp_photobook_gallery(varchar, uuid, uuid, integer, uuid) TO ai_marketing_app;
+SQL
+
+echo "[5/5] Ejecutando verificaciones de ownership, SECURITY DEFINER y privilegios..."
+docker exec -i "$CONTAINER" psql -v ON_ERROR_STOP=1 -U app_user -d photobook_validation \
+  < "$SQL_DIR/validate-photobook-security.sql"
+
+docker exec -i "$CONTAINER" psql -v ON_ERROR_STOP=1 -U app_user -d photobook_validation <<'SQL'
+SET ROLE ai_marketing_app;
+SELECT count(*) AS session_rows
+FROM public.usp_photobook_session('list', '11111111-1111-4111-8111-111111111111');
+RESET ROLE;
+SQL
+
+echo "OK: validación aislada terminada. El contenedor temporal será eliminado."
