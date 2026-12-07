@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
-import { BookImage, CalendarDays, Copy, KeyRound, Plus, RefreshCw, Archive, Pencil, X } from 'lucide-react';
+import { BookImage, CalendarDays, Copy, KeyRound, Plus, RefreshCw, Archive, Pencil, Images, X } from 'lucide-react';
 import { Card, PageTitle } from '../../components/common/UI.jsx';
 import './PhotobookPage.css';
+import PhotobookPhotosModal from './PhotobookPhotosModal.jsx';
 
 const emptyForm = { title: '', description: '', eventDate: '' };
 
@@ -11,6 +12,7 @@ export default function PhotobookPage() {
   const [busy, setBusy] = useState(false);
   const [modal, setModal] = useState(false);
   const [editing, setEditing] = useState(null);
+  const [photoSession, setPhotoSession] = useState(null);
   const [form, setForm] = useState(emptyForm);
   const [credentials, setCredentials] = useState(null);
   const [notice, setNotice] = useState('');
@@ -121,7 +123,7 @@ export default function PhotobookPage() {
     <PageTitle eyebrow="Galerías privadas" title="Photobook" description="Administra sesiones fotográficas y las credenciales compartidas con cada cliente." action={<button className="button-primary" onClick={() => { setEditing(null); setForm(emptyForm); setModal(true); }}><Plus size={16} />Nueva sesión</button>} />
     {notice && <div className="inline-notice" role="status">{notice}<button onClick={() => setNotice('')}>Cerrar</button></div>}
     {credentials && <div className="photobook-credentials" role="alert">
-      <div><strong>Credenciales de {credentials.title}</strong><p>Guarda esta contraseña ahora. No volverá a mostrarse.</p></div>
+      <div><strong>Credenciales de {credentials.title}</strong><p>Guarda esta contraseña ahora. No volverá a mostrarse.</p><a href="/photobook/login" target="_blank" rel="noreferrer">Abrir portal del cliente</a></div>
       <label>Usuario<input readOnly value={credentials.username} onFocus={(event) => event.target.select()} /></label>
       <label>Contraseña<input readOnly value={credentials.password} onFocus={(event) => event.target.select()} /></label>
       <div className="photobook-credential-actions"><button className="button-secondary" onClick={() => copy(`Usuario: ${credentials.username}\nContraseña: ${credentials.password}`)}><Copy size={15} />Copiar credenciales</button><button className="icon-button" onClick={() => setCredentials(null)} aria-label="Cerrar"><X size={17} /></button></div>
@@ -133,11 +135,13 @@ export default function PhotobookPage() {
         <div className="photobook-session-meta"><span><CalendarDays size={14} />{session.eventDate ? new Date(`${session.eventDate}T00:00:00`).toLocaleDateString('es-GT') : 'Sin fecha'}</span><span><KeyRound size={14} />{session.access?.username || 'Sin acceso'}</span></div>
         <div className="photobook-session-actions">
           {session.status !== 'Archived' && <button className="button-secondary" disabled={busy} onClick={() => update(session, { status: session.status === 'Active' ? 'Draft' : 'Active' })}>{session.status === 'Active' ? 'Pasar a borrador' : 'Activar'}</button>}
+          <button className="button-secondary" disabled={busy} onClick={() => setPhotoSession(session)}><Images size={15} />Fotografías</button>
           {session.status !== 'Archived' && <button className="icon-button" disabled={busy} title="Editar sesión" onClick={() => editSession(session)}><Pencil size={16} /></button>}
           {session.status !== 'Archived' && <button className="icon-button" disabled={busy} title="Regenerar contraseña" onClick={() => regenerate(session)}><RefreshCw size={16} /></button>}
           {session.status !== 'Archived' && <button className="icon-button danger" disabled={busy} title="Archivar sesión" onClick={() => archive(session)}><Archive size={16} /></button>}
         </div>
       </Card>)}</div>}
+    {photoSession && <PhotobookPhotosModal session={photoSession} onClose={() => setPhotoSession(null)} />}
     {modal && <div className="modal-backdrop"><section className="user-modal" role="dialog" aria-modal="true" aria-labelledby="photobook-create-title">
       <div className="modal-heading"><span className="modal-icon"><BookImage size={18} /></span><button className="icon-button" onClick={() => setModal(false)} aria-label="Cerrar"><X size={18} /></button></div>
       <h2 id="photobook-create-title">{editing ? 'Editar sesión' : 'Nueva sesión'}</h2><p>{editing ? 'Actualiza los datos descriptivos de esta sesión.' : 'Se generará automáticamente un usuario y una contraseña compartidos para esta sesión.'}</p>
