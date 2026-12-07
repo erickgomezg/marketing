@@ -47,4 +47,7 @@ jobs:
         run: bash -n scripts/validate-photobook-phase1.sh
 
       - name: Validate migration and least-privilege grants on PostgreSQL 17
+        env:
+          PHOTOBOOK_TEST_MEMORY: 1g
+          PHOTOBOOK_TEST_CPUS: 2
         run: bash scripts/validate-photobook-phase1.sh
