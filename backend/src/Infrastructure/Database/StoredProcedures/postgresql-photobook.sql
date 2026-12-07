@@ -131,6 +131,10 @@ BEGIN
       r.session_id, lower(btrim(p_access_username)), p_access_password_hash, p_actor_user_id
     ) RETURNING access_id INTO v_access_id;
 
+    INSERT INTO public.photobook_audit_log(actor_user_id, session_id, access_id, action, details)
+    VALUES (p_actor_user_id, r.session_id, v_access_id, 'session.created',
+      jsonb_build_object('title', r.title, 'status', r.status));
+
     RETURN NEXT jsonb_build_object(
       'session', to_jsonb(r),
       'access_id', v_access_id,
@@ -163,7 +167,12 @@ BEGIN
            updated_at = now()
      WHERE session_id = p_session_id
      RETURNING * INTO r;
-    IF FOUND THEN RETURN NEXT to_jsonb(r); END IF;
+    IF FOUND THEN
+      INSERT INTO public.photobook_audit_log(actor_user_id, session_id, action, details)
+      VALUES (p_actor_user_id, r.session_id, 'session.updated',
+        jsonb_build_object('status', r.status));
+      RETURN NEXT to_jsonb(r);
+    END IF;
     RETURN;
   ELSIF p_accion = 'archive' THEN
     UPDATE public.photobook_session SET status = 'Archived', updated_at = now()
@@ -173,7 +182,10 @@ BEGIN
          SET revoked_at = coalesce(revoked_at, now()),
              credential_version = credential_version + 1,
              updated_at = now()
-       WHERE session_id = p_session_id;
+       WHERE session_id = p_session_id
+       RETURNING access_id INTO v_access_id;
+      INSERT INTO public.photobook_audit_log(actor_user_id, session_id, access_id, action, details)
+      VALUES (p_actor_user_id, r.session_id, v_access_id, 'session.archived', '{}'::jsonb);
       RETURN NEXT to_jsonb(r);
     END IF;
     RETURN;
@@ -226,7 +238,12 @@ BEGIN
            updated_at = now()
      WHERE access_id = p_access_id AND revoked_at IS NULL
      RETURNING * INTO r;
-    IF FOUND THEN RETURN NEXT to_jsonb(r) - 'password_hash'; END IF;
+    IF FOUND THEN
+      INSERT INTO public.photobook_audit_log(actor_user_id, session_id, access_id, action, details)
+      VALUES (p_actor_user_id, r.session_id, r.access_id, 'credentials.regenerated',
+        jsonb_build_object('credential_version', r.credential_version));
+      RETURN NEXT to_jsonb(r) - 'password_hash';
+    END IF;
     RETURN;
   ELSIF p_accion = 'revoke' THEN
     UPDATE public.photobook_access SET revoked_at = now(), updated_at = now()
@@ -261,14 +278,25 @@ BEGIN
            END,
            updated_at = now()
      WHERE lower(username) = lower(p_username)
-       AND revoked_at IS NULL;
+       AND revoked_at IS NULL
+     RETURNING * INTO r;
+    IF FOUND THEN
+      INSERT INTO public.photobook_audit_log(session_id, access_id, action, details)
+      VALUES (r.session_id, r.access_id, 'portal.login_failed',
+        jsonb_build_object('failed_attempts', r.failed_attempts));
+    END IF;
     RETURN;
   ELSIF p_accion = 'login_success' THEN
     UPDATE public.photobook_access
        SET failed_attempts = 0, locked_until = NULL, updated_at = now()
      WHERE access_id = p_access_id
        AND revoked_at IS NULL
-       AND (expires_at IS NULL OR expires_at > now());
+       AND (expires_at IS NULL OR expires_at > now())
+     RETURNING * INTO r;
+    IF FOUND THEN
+      INSERT INTO public.photobook_audit_log(session_id, access_id, action, details)
+      VALUES (r.session_id, r.access_id, 'portal.login_succeeded', '{}'::jsonb);
+    END IF;
     RETURN;
   END IF;
   RAISE EXCEPTION USING ERRCODE = '22023', MESSAGE = 'Unknown access action';
@@ -312,6 +340,9 @@ BEGIN
       p_session_id, p_object_key, p_original_filename, p_content_type, p_size_bytes,
       p_width, p_height, p_sort_order, p_actor_user_id
     ) RETURNING * INTO r;
+    INSERT INTO public.photobook_audit_log(actor_user_id, session_id, action, details)
+    VALUES (p_actor_user_id, r.session_id, 'photo.uploaded',
+      jsonb_build_object('photo_id', r.photo_id, 'content_type', r.content_type, 'size_bytes', r.size_bytes));
     RETURN NEXT to_jsonb(r); RETURN;
   ELSIF p_accion = 'list' THEN
     RETURN QUERY SELECT to_jsonb(p) FROM public.photobook_photo p
@@ -322,7 +353,12 @@ BEGIN
     UPDATE public.photobook_photo SET deleted_at = now()
       WHERE photo_id = p_photo_id AND deleted_at IS NULL
       RETURNING * INTO r;
-    IF FOUND THEN RETURN NEXT to_jsonb(r); END IF;
+    IF FOUND THEN
+      INSERT INTO public.photobook_audit_log(actor_user_id, session_id, action, details)
+      VALUES (p_actor_user_id, r.session_id, 'photo.deleted',
+        jsonb_build_object('photo_id', r.photo_id));
+      RETURN NEXT to_jsonb(r);
+    END IF;
     RETURN;
   END IF;
   RAISE EXCEPTION USING ERRCODE = '22023', MESSAGE = 'Unknown photo action';
