@@ -21,7 +21,7 @@ $pb$;
 ALTER ROLE photobook_owner NOLOGIN NOINHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION;
 GRANT USAGE ON SCHEMA public TO photobook_owner;
 GRANT CREATE ON SCHEMA public TO photobook_owner;
-GRANT SELECT ON public.app_user TO photobook_owner;
+GRANT SELECT (user_id, is_active, role) ON public.app_user TO photobook_owner;
 
 CREATE TABLE IF NOT EXISTS public.photobook_session (
   session_id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
