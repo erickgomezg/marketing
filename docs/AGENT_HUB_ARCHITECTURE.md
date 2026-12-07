@@ -266,3 +266,4 @@ Las respuestas no deben exponer rutas internas de MinIO, credenciales, secretos,
 
 - 2026-12-07: primera versión del diseño Agent Hub; se inspeccionó el repositorio y se creó la rama de trabajo. No se modificó `main`, no se ejecutaron migraciones y no se desplegó.
 - 2026-12-07: primera entrega de backend para proyectos: tablas `AgentProject` y `AgentProjectAccess`, SP `dbo.usp_AgentProject`, registro del script en `initialize.js`, repositorio, servicio, controlador y rutas. Cambios únicamente en `feature/agent-hub-foundation`; validación contra SQL Server y pruebas automatizadas pendientes.
+- 2026-12-07: revisión posterior detectó y corrigió el patrón de separación de lotes `GO` en `initialize.js`; el patrón ya conserva la expresión regular correcta. Aún falta ejecutar el inicializador en SQL Server local y la suite de tests.
