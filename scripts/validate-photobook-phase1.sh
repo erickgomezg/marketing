@@ -80,6 +80,73 @@ GRANT EXECUTE ON FUNCTION public.usp_photobook_photo(varchar, uuid, uuid, uuid, 
 GRANT EXECUTE ON FUNCTION public.usp_photobook_gallery(varchar, uuid, uuid, integer, uuid) TO ai_marketing_app;
 SQL
 
+echo "[4b/5] Ejecutando el ciclo administrativo, portal y auditoría como runtime..."
+docker exec -i "$CONTAINER" psql -v ON_ERROR_STOP=1 -U app_user -d photobook_validation <<'SQL'
+SET ROLE ai_marketing_app;
+
+SELECT result->'session'->>'session_id' AS session_id,
+       result->>'access_id' AS access_id
+FROM public.usp_photobook_session(
+  'create', '11111111-1111-4111-8111-111111111111', NULL,
+  'Photobook validation', NULL, NULL, NULL,
+  'pb_validation', 'argon2id$validation-only-hash-string-not-a-real-password',
+  false, false
+) AS f(result)
+\gset
+
+SELECT result->>'session_id' AS updated_session
+FROM public.usp_photobook_session(
+  'update', '11111111-1111-4111-8111-111111111111', :'session_id',
+  NULL, NULL, NULL, 'Active', NULL, NULL, false, false
+) AS f(result)
+\gset
+
+SELECT result->>'photo_id' AS photo_id
+FROM public.usp_photobook_photo(
+  'create', '11111111-1111-4111-8111-111111111111', NULL, :'session_id',
+  'photobook/validation.png', 'validation.png', 'image/png', 128, NULL, NULL, 0
+) AS f(result)
+\gset
+
+SELECT result->>'access_id' AS found_access_id
+FROM public.usp_photobook_access(
+  'authenticate_lookup', NULL, NULL, NULL, 'pb_validation', NULL, NULL, NULL, 900, 5
+) AS f(result)
+\gset
+
+SELECT count(*) AS gallery_photo_count
+FROM public.usp_photobook_gallery('list', :'found_access_id', :'session_id', 1, NULL);
+
+SELECT count(*) AS single_photo_count
+FROM public.usp_photobook_gallery('photo', :'found_access_id', :'session_id', 1, :'photo_id');
+
+SELECT count(*) AS exposed_hash_count
+FROM public.usp_photobook_access(
+  'list', '11111111-1111-4111-8111-111111111111', NULL, :'session_id',
+  NULL, NULL, NULL, NULL, 900, 5
+) AS f(result)
+WHERE result ? 'password_hash';
+
+SELECT * FROM public.usp_photobook_access(
+  'login_success', NULL, :'found_access_id', NULL, NULL, NULL, NULL, NULL, 900, 5
+);
+SELECT * FROM public.usp_photobook_access(
+  'login_failure', NULL, NULL, NULL, 'pb_validation', NULL, NULL, NULL, 900, 5
+);
+
+SELECT count(*) AS deleted_photo_count
+FROM public.usp_photobook_photo(
+  'delete', '11111111-1111-4111-8111-111111111111', :'photo_id',
+  NULL, NULL, NULL, NULL, NULL, NULL, NULL, 0
+) AS f(result);
+
+RESET ROLE;
+
+SELECT count(*) AS audit_event_count
+FROM public.photobook_audit_log
+WHERE session_id = :'session_id';
+SQL
+
 echo "[5/5] Ejecutando verificaciones de ownership, SECURITY DEFINER y privilegios..."
 docker exec -i "$CONTAINER" psql -v ON_ERROR_STOP=1 -U app_user -d photobook_validation \
   < "$SQL_DIR/validate-photobook-security.sql"
