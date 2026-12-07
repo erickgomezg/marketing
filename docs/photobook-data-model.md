@@ -179,6 +179,7 @@ Rollback:
 - La migración y los permisos de Fase 1 pasaron la validación aislada en PostgreSQL 17 mediante `scripts/validate-photobook-phase1.sh`.
 - Fase 2 incluye endpoints administrativos y UI en `dev`; todas las rutas exigen JWT y rol `Administrador`.
 - Fases 3–5 incluyen carga privada, portal con JWT/cookie HttpOnly y galería con URLs prefirmadas de corta duración.
+- Los procedimientos almacenados registran eventos de administración, autenticación del portal y gestión de fotografías en `photobook_audit_log`; el runtime no tiene permisos DML directos sobre esa tabla.
 - Formatos de carga: JPG/JPEG, PNG y WebP; máximo 20 MiB por archivo.
 - Las URLs de objetos se sirven a través de Nginx en `/photobook-media/`; MinIO permanece sin puertos publicados y el proxy usa la red interna `minio-proxy`.
 - El workflow `.github/workflows/photobook-phase1-validation.yml` ejecuta pruebas unitarias, build frontend, comprobaciones de sintaxis y validación de PostgreSQL aislado.
