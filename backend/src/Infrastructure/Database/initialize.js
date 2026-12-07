@@ -51,13 +51,21 @@ try {
   await databaseConnection.connect();
   const userIdentifier = appUser.replaceAll(']', ']]');
   await databaseConnection.request().query(`IF USER_ID(N'${appUser}') IS NULL CREATE USER [${userIdentifier}] FOR LOGIN [${userIdentifier}];`);
-  const schema = await readFile(fileURLToPath(new URL('./StoredProcedures/phase-2.sql', import.meta.url)), 'utf8');
-  for (const batch of schema.split(/^\s*GO\s*$/gim).map((batch) => batch.trim()).filter(Boolean)) {
-    await databaseConnection.request().batch(batch);
+
+  const schemaFiles = [
+    { path: './StoredProcedures/phase-2.sql', event: 'phase_2_schema_applied' },
+    { path: './StoredProcedures/agent-hub.sql', event: 'agent_hub_schema_applied' },
+  ];
+  for (const schemaFile of schemaFiles) {
+    const schema = await readFile(fileURLToPath(new URL(schemaFile.path, import.meta.url)), 'utf8');
+    for (const batch of schema.split(/^\\s*GO\\s*$/gim).map((batch) => batch.trim()).filter(Boolean)) {
+      await databaseConnection.request().batch(batch);
+    }
+    console.log(JSON.stringify({ level: 'info', event: schemaFile.event }));
   }
+
   await databaseConnection.request().query(`GRANT EXECUTE ON SCHEMA::dbo TO [${userIdentifier}];`);
   await databaseConnection.request().query(`DENY EXECUTE ON OBJECT::dbo.usp_Auth_BootstrapAdministrator TO [${userIdentifier}];`);
-  console.log(JSON.stringify({ level: 'info', event: 'phase_2_schema_applied' }));
 } finally {
   await databaseConnection.close();
 }
