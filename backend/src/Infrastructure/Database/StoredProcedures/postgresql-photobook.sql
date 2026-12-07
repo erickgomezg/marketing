@@ -9,6 +9,20 @@
 -- ============================================================================
 BEGIN;
 
+-- Rol aislado para ser propietario de los objetos Photobook.
+-- El usuario runtime nunca debe ser miembro de este rol.
+DO $
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'photobook_owner') THEN
+    CREATE ROLE photobook_owner NOLOGIN NOINHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION;
+  END IF;
+END;
+$;
+ALTER ROLE photobook_owner NOLOGIN NOINHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION;
+GRANT USAGE ON SCHEMA public TO photobook_owner;
+GRANT CREATE ON SCHEMA public TO photobook_owner;
+GRANT SELECT ON public.app_user TO photobook_owner;
+
 CREATE TABLE IF NOT EXISTS public.photobook_session (
   session_id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   title varchar(180) NOT NULL CHECK (length(btrim(title)) > 0),
@@ -82,9 +96,11 @@ CREATE OR REPLACE FUNCTION public.usp_photobook_session(
   p_event_date date DEFAULT NULL,
   p_status varchar(20) DEFAULT NULL,
   p_access_username varchar(80) DEFAULT NULL,
-  p_access_password_hash varchar(255) DEFAULT NULL
+  p_access_password_hash varchar(255) DEFAULT NULL,
+  p_clear_description boolean DEFAULT false,
+  p_clear_event_date boolean DEFAULT false
 ) RETURNS SETOF jsonb
-LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public
 AS $$
 DECLARE
   r public.photobook_session%ROWTYPE;
@@ -135,8 +151,8 @@ BEGIN
     END IF;
     UPDATE public.photobook_session
        SET title = CASE WHEN p_title IS NULL THEN title ELSE btrim(p_title) END,
-           description = CASE WHEN p_description IS NULL THEN description ELSE p_description END,
-           event_date = CASE WHEN p_event_date IS NULL THEN event_date ELSE p_event_date END,
+           description = CASE WHEN p_clear_description THEN NULL WHEN p_description IS NULL THEN description ELSE p_description END,
+           event_date = CASE WHEN p_clear_event_date THEN NULL WHEN p_event_date IS NULL THEN event_date ELSE p_event_date END,
            status = coalesce(p_status, status),
            updated_at = now()
      WHERE session_id = p_session_id
@@ -172,7 +188,7 @@ CREATE OR REPLACE FUNCTION public.usp_photobook_access(
   p_lock_seconds integer DEFAULT 900,
   p_max_attempts integer DEFAULT 5
 ) RETURNS SETOF jsonb
-LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public
 AS $$
 DECLARE
   r public.photobook_access%ROWTYPE;
@@ -266,7 +282,7 @@ CREATE OR REPLACE FUNCTION public.usp_photobook_photo(
   p_height integer DEFAULT NULL,
   p_sort_order integer DEFAULT 0
 ) RETURNS SETOF jsonb
-LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public
 AS $$
 DECLARE r public.photobook_photo%ROWTYPE;
 BEGIN
@@ -314,7 +330,7 @@ CREATE OR REPLACE FUNCTION public.usp_photobook_gallery(
   p_credential_version integer DEFAULT NULL,
   p_photo_id uuid DEFAULT NULL
 ) RETURNS SETOF jsonb
-LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public
 AS $$
 DECLARE v_valid boolean;
 BEGIN
@@ -353,15 +369,31 @@ BEGIN
 END;
 $$;
 
--- El inicializador actual concede DML global y EXECUTE global. Estos REVOKE
--- no bastan mientras initialize.js vuelva a conceder privilegios amplios.
--- No conceder aquí permisos runtime hasta definir owner dedicado y grants mínimos.
-REVOKE ALL ON public.photobook_session, public.photobook_access,
-  public.photobook_photo, public.photobook_audit_log FROM PUBLIC;
+-- Transferir tablas y funciones al propietario dedicado.
+ALTER TABLE public.photobook_session OWNER TO photobook_owner;
+ALTER TABLE public.photobook_access OWNER TO photobook_owner;
+ALTER TABLE public.photobook_photo OWNER TO photobook_owner;
+ALTER TABLE public.photobook_audit_log OWNER TO photobook_owner;
 
-REVOKE EXECUTE ON FUNCTION public.usp_photobook_session(varchar, uuid, uuid, varchar, text, date, varchar, varchar, varchar) FROM PUBLIC;
-REVOKE EXECUTE ON FUNCTION public.usp_photobook_access(varchar, uuid, uuid, uuid, varchar, varchar, timestamptz, integer, integer, integer) FROM PUBLIC;
-REVOKE EXECUTE ON FUNCTION public.usp_photobook_photo(varchar, uuid, uuid, uuid, varchar, varchar, varchar, bigint, integer, integer, integer) FROM PUBLIC;
-REVOKE EXECUTE ON FUNCTION public.usp_photobook_gallery(varchar, uuid, uuid, integer, uuid) FROM PUBLIC;
+ALTER FUNCTION public.usp_photobook_session(varchar, uuid, uuid, varchar, text, date, varchar, varchar, varchar, boolean, boolean) OWNER TO photobook_owner;
+ALTER FUNCTION public.usp_photobook_access(varchar, uuid, uuid, uuid, varchar, varchar, timestamptz, integer, integer, integer) OWNER TO photobook_owner;
+ALTER FUNCTION public.usp_photobook_photo(varchar, uuid, uuid, uuid, varchar, varchar, varchar, bigint, integer, integer, integer) OWNER TO photobook_owner;
+ALTER FUNCTION public.usp_photobook_gallery(varchar, uuid, uuid, integer, uuid) OWNER TO photobook_owner;
+
+-- La función SECURITY DEFINER necesita permisos sobre app_user y es dueña
+-- de las tablas Photobook. El runtime sólo ejecuta funciones; no accede a tablas.
+REVOKE CREATE ON SCHEMA public FROM photobook_owner;
+REVOKE ALL ON public.photobook_session, public.photobook_access,
+  public.photobook_photo, public.photobook_audit_log FROM PUBLIC, ai_marketing_app;
+
+REVOKE EXECUTE ON FUNCTION public.usp_photobook_session(varchar, uuid, uuid, varchar, text, date, varchar, varchar, varchar, boolean, boolean) FROM PUBLIC, ai_marketing_app;
+REVOKE EXECUTE ON FUNCTION public.usp_photobook_access(varchar, uuid, uuid, uuid, varchar, varchar, timestamptz, integer, integer, integer) FROM PUBLIC, ai_marketing_app;
+REVOKE EXECUTE ON FUNCTION public.usp_photobook_photo(varchar, uuid, uuid, uuid, varchar, varchar, varchar, bigint, integer, integer, integer) FROM PUBLIC, ai_marketing_app;
+REVOKE EXECUTE ON FUNCTION public.usp_photobook_gallery(varchar, uuid, uuid, integer, uuid) FROM PUBLIC, ai_marketing_app;
+
+GRANT EXECUTE ON FUNCTION public.usp_photobook_session(varchar, uuid, uuid, varchar, text, date, varchar, varchar, varchar, boolean, boolean) TO ai_marketing_app;
+GRANT EXECUTE ON FUNCTION public.usp_photobook_access(varchar, uuid, uuid, uuid, varchar, varchar, timestamptz, integer, integer, integer) TO ai_marketing_app;
+GRANT EXECUTE ON FUNCTION public.usp_photobook_photo(varchar, uuid, uuid, uuid, varchar, varchar, varchar, bigint, integer, integer, integer) TO ai_marketing_app;
+GRANT EXECUTE ON FUNCTION public.usp_photobook_gallery(varchar, uuid, uuid, integer, uuid) TO ai_marketing_app;
 
 COMMIT;
