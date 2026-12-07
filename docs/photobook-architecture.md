@@ -83,7 +83,7 @@ El `access_id` y el `session_id` nunca son secretos ni autorizan por sí solos. 
 - Todas las rutas administrativas exigen JWT de usuario activo y rol exacto `Administrador`.
 - Las funciones administrativas repiten la validación del actor en base de datos.
 - El rol `Viewer` no recibe autorización de administración Photobook.
-- Funciones `SECURITY DEFINER`: owner dedicado `photobook_owner` (`NOLOGIN`, `NOINHERIT`, `NOSUPERUSER`, `NOCREATEDB`, `NOCREATEROLE`, `NOREPLICATION`), `search_path = pg_catalog, public`, revocación a PUBLIC y EXECUTE explícito sólo al runtime requerido.
+- Funciones `SECURITY DEFINER`: owner dedicado `photobook_owner` (`NOLOGIN`, `NOINHERIT`, `NOSUPERUSER`, `NOCREATEDB`, `NOCREATEROLE`, `NOREPLICATION`), `search_path = pg_catalog, pg_temp`, revocación a PUBLIC y EXECUTE explícito sólo al runtime requerido.
 - `photobook_owner` recibe SELECT sobre `app_user` y propiedad de las cuatro tablas y cuatro funciones Photobook. No se concede membresía de ese rol al runtime.
 - El inicializador, después de sus grants globales heredados, detecta si existe `photobook_session`, revoca DML directo del runtime en las cuatro tablas y concede EXECUTE sólo sobre las cuatro funciones Photobook.
 - El runtime no debe ser superusuario ni propietario de las tablas/funciones.
