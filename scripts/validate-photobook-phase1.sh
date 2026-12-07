@@ -31,7 +31,7 @@ docker run -d --name "$CONTAINER" \
   "$IMAGE" >/dev/null
 
 for attempt in $(seq 1 40); do
-  if docker exec "$CONTAINER" pg_isready -U app_user -d photobook_validation >/dev/null 2>&1; then
+  if docker exec "$CONTAINER" psql -v ON_ERROR_STOP=1 -U app_user -d photobook_validation -Atqc 'SELECT 1' >/dev/null 2>&1; then
     break
   fi
   if [ "$attempt" -eq 40 ]; then
