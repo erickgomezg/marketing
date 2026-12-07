@@ -63,6 +63,19 @@ jobs:
       - name: Build frontend modules
         run: npm run build --prefix frontend
 
+      - name: Validate Docker Compose configuration
+        env:
+          PGPASSWORD: ci-only-password
+          APP_DB_PASSWORD: ci-only-app-password
+          AUTH_JWT_SECRET: ci-only-secret-that-is-long-enough-for-hs256-validation
+          BOOTSTRAP_ADMIN_EMAIL: ci@example.invalid
+          BOOTSTRAP_ADMIN_PASSWORD: ci-only-admin-password
+          BOOTSTRAP_ADMIN_NAME: CI
+          WHATSAPP_INTERNAL_TOKEN: ci-only-token
+          MINIO_ACCESS_KEY: ci-only-minio-access
+          MINIO_SECRET_KEY: ci-only-minio-secret-password
+        run: docker compose config --quiet
+
       - name: Test Photobook administration service
         run: node --test backend/src/Application/Services/PhotobookAdministrationService.test.js backend/src/Application/Services/PhotobookPhotoService.test.js backend/src/Application/Services/PhotobookPortalService.test.js backend/src/Infrastructure/Security/PhotobookPortalTokenService.test.js
 
