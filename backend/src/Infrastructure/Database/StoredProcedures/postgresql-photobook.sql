@@ -146,8 +146,14 @@ BEGIN
       WHERE s.session_id = p_session_id;
     RETURN;
   ELSIF p_accion = 'update' THEN
-    IF p_status IS NOT NULL AND p_status NOT IN ('Draft', 'Active', 'Archived') THEN
-      RAISE EXCEPTION USING ERRCODE = '22023', MESSAGE = 'Invalid session status';
+    IF p_status IS NOT NULL AND p_status NOT IN ('Draft', 'Active') THEN
+      RAISE EXCEPTION USING ERRCODE = '22023', MESSAGE = 'Use archive action to archive a session';
+    END IF;
+    IF EXISTS (
+      SELECT 1 FROM public.photobook_session
+      WHERE session_id = p_session_id AND status = 'Archived'
+    ) THEN
+      RAISE EXCEPTION USING ERRCODE = '22023', MESSAGE = 'Archived sessions are immutable';
     END IF;
     UPDATE public.photobook_session
        SET title = CASE WHEN p_title IS NULL THEN title ELSE btrim(p_title) END,
@@ -161,7 +167,7 @@ BEGIN
     RETURN;
   ELSIF p_accion = 'archive' THEN
     UPDATE public.photobook_session SET status = 'Archived', updated_at = now()
-     WHERE session_id = p_session_id RETURNING * INTO r;
+     WHERE session_id = p_session_id AND status <> 'Archived' RETURNING * INTO r;
     IF FOUND THEN
       UPDATE public.photobook_access
          SET revoked_at = coalesce(revoked_at, now()),
@@ -296,7 +302,7 @@ BEGIN
   IF p_accion = 'create' THEN
     IF p_object_key IS NULL OR p_original_filename IS NULL OR p_content_type IS NULL
        OR p_size_bytes IS NULL OR p_size_bytes <= 0
-       OR NOT EXISTS (SELECT 1 FROM public.photobook_session WHERE session_id = p_session_id) THEN
+       OR NOT EXISTS (SELECT 1 FROM public.photobook_session WHERE session_id = p_session_id AND status <> 'Archived') THEN
       RAISE EXCEPTION USING ERRCODE = '22023', MESSAGE = 'Invalid photo metadata';
     END IF;
     INSERT INTO public.photobook_photo(
