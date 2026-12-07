@@ -28,6 +28,7 @@ function storage() {
 export class PhotobookMinioStorage {
   async check() {
     const { client: minio, bucket } = storage();
+    this.publicMediaBase();
     if (!(await minio.bucketExists(bucket))) {
       throw Object.assign(new Error('Photobook private bucket does not exist'), { status: 503, code: 'PHOTOBOOK_BUCKET_MISSING' });
     }
@@ -43,8 +44,21 @@ export class PhotobookMinioStorage {
     await minio.removeObject(bucket, objectKey);
   }
 
+  publicMediaBase() {
+    const value = process.env.PHOTOBOOK_PUBLIC_MEDIA_BASE_URL;
+    if (!value) throw Object.assign(new Error('Photobook public media URL is not configured'), { status: 503, code: 'PHOTOBOOK_STORAGE_NOT_CONFIGURED' });
+    let url;
+    try { url = new URL(value); } catch { throw Object.assign(new Error('Invalid Photobook public media URL'), { status: 503, code: 'PHOTOBOOK_STORAGE_NOT_CONFIGURED' }); }
+    if (!['http:', 'https:'].includes(url.protocol) || url.pathname !== '/' || url.search || url.hash) {
+      throw Object.assign(new Error('Invalid Photobook public media URL'), { status: 503, code: 'PHOTOBOOK_STORAGE_NOT_CONFIGURED' });
+    }
+    return url.origin;
+  }
+
   async presignedGet(objectKey, expiresSeconds = 300) {
     const { client: minio, bucket } = storage();
-    return minio.presignedGetObject(bucket, objectKey, expiresSeconds);
+    const signedUrl = await minio.presignedGetObject(bucket, objectKey, expiresSeconds);
+    const signed = new URL(signedUrl);
+    return `${this.publicMediaBase()}/photobook-media${signed.pathname}${signed.search}`;
   }
 }
