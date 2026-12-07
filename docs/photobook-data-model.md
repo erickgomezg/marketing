@@ -1,6 +1,6 @@
 # Photobook — Modelo de datos y migración
 
-**Estado:** modelo y controles de Fase 1 validados en PostgreSQL aislado; Fase 2 administrativa incorporada en `dev`; migración real aún no aplicada.  
+**Estado:** modelo y controles de Fase 1 validados en PostgreSQL 17 aislado; administración, carga y portal de Fases 2–5 incorporados en `dev`; migración real aún no aplicada.  
 **Motor:** PostgreSQL 17.  
 **Fecha:** 2026-12-07.
 
@@ -170,16 +170,18 @@ Rollback:
 
 ## 10. Pendientes de producto/operación
 
-- Formatos de imagen permitidos y tamaño máximo.
-- Conservar original, generar miniaturas o ambas.
-- Retención y eliminación definitiva.
-- Duración de JWT del portal y expiración opcional de credenciales.
-- Política de intentos fallidos/bloqueo y rate limit de API.
+- Retención y eliminación definitiva de originales.
+- Generación opcional de miniaturas/variantes para optimizar galerías extensas.
+- Duración y política de renovación de credenciales de acceso por sesión.
 
 ## 11. Estado
 
 - La migración y los permisos de Fase 1 pasaron la validación aislada en PostgreSQL 17 mediante `scripts/validate-photobook-phase1.sh`.
 - Fase 2 incluye endpoints administrativos y UI en `dev`; todas las rutas exigen JWT y rol `Administrador`.
-- El SQL sigue excluido de `schemaFiles`. No se ha aplicado a la base de datos de producción.
-- El workflow `.github/workflows/photobook-phase1-validation.yml` ejecuta las pruebas unitarias del servicio, comprobaciones de sintaxis y validación de PostgreSQL aislado.
-- No se han creado bucket ni cuenta de servicio MinIO. Carga de fotos, portal, galería y validación integral siguen pendientes.
+- Fases 3–5 incluyen carga privada, portal con JWT/cookie HttpOnly y galería con URLs prefirmadas de corta duración.
+- Formatos de carga: JPG/JPEG, PNG y WebP; máximo 20 MiB por archivo.
+- Las URLs de objetos se sirven a través de Nginx en `/photobook-media/`; MinIO permanece sin puertos publicados y el proxy usa la red interna `minio-proxy`.
+- El workflow `.github/workflows/photobook-phase1-validation.yml` ejecuta pruebas unitarias, build frontend, comprobaciones de sintaxis y validación de PostgreSQL aislado.
+- El SQL sigue excluido de `schemaFiles`; no se ha aplicado a la base de datos real.
+- El bucket privado `photobook-private` y la cuenta de servicio MinIO dedicada aún deben aprovisionarse y configurarse mediante `PHOTOBOOK_MINIO_ACCESS_KEY`, `PHOTOBOOK_MINIO_SECRET_KEY` y `PHOTOBOOK_PUBLIC_MEDIA_BASE_URL`.
+- La validación integral en despliegue controlado y las pruebas de regresión siguen pendientes.
