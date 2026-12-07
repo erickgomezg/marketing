@@ -220,10 +220,11 @@ Las respuestas no deben exponer rutas internas de MinIO, credenciales, secretos,
 
 ### Paso 2 — Persistencia y backend
 
-- [ ] Definir DDL idempotente y SP por entidad con `@accion`.
-- [ ] Añadir el script al inicializador de base de datos sin modificar los scripts existentes.
-- [ ] Crear entidades/contratos/casos de uso y repositorios SQL en capas correctas.
-- [ ] Añadir rutas autenticadas y validadores.
+- [x] Definir DDL idempotente inicial para `AgentProject` y `AgentProjectAccess`, con `dbo.usp_AgentProject` y parámetro `@accion`.
+- [x] Registrar `agent-hub.sql` en el inicializador después de `phase-2.sql`, sin modificar el contenido de los scripts existentes.
+- [x] Crear repositorio SQL, servicio de aplicación, controlador y rutas autenticadas para proyectos.
+- [x] Aplicar autorización Admin/Viewer en el Stored Procedure para listar/consultar proyectos.
+- [ ] Completar agentes, tareas, mensajes, entregables y eventos con sus Stored Procedures.
 - [ ] Pruebas unitarias y de integración contra SQL Server efímero.
 - [ ] Verificar autorización Admin/Viewer y aislamiento de proyectos.
 
@@ -264,3 +265,4 @@ Las respuestas no deben exponer rutas internas de MinIO, credenciales, secretos,
 ## 11. Registro de cambios
 
 - 2026-12-07: primera versión del diseño Agent Hub; se inspeccionó el repositorio y se creó la rama de trabajo. No se modificó `main`, no se ejecutaron migraciones y no se desplegó.
+- 2026-12-07: primera entrega de backend para proyectos: tablas `AgentProject` y `AgentProjectAccess`, SP `dbo.usp_AgentProject`, registro del script en `initialize.js`, repositorio, servicio, controlador y rutas. Cambios únicamente en `feature/agent-hub-foundation`; validación contra SQL Server y pruebas automatizadas pendientes.
