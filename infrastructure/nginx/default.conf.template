@@ -29,6 +29,16 @@ server {
     server_name agency.jlcreativestudio.agency;
     client_max_body_size 20m;
 
+    # Sólo los objetos con URL prefirmada de MinIO son accesibles aquí.
+    location ^~ /photobook-media/ {
+        proxy_pass http://minio:9000/;
+        proxy_http_version 1.1;
+        proxy_set_header Host minio:9000;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+
     location /api/ {
         proxy_pass http://backend:${API_PORT}/;
         proxy_http_version 1.1;
