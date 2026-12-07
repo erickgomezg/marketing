@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto';
 
-const validDate = (value) => value == null || (typeof value === 'string' && /^\\d{4}-\\d{2}-\\d{2}$/.test(value) && !Number.isNaN(Date.parse(`${value}T00:00:00Z`)));
+const validDate = (value) => value == null || (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(`${value}T00:00:00Z`)));
 
 export class PhotobookAdministrationService {
   constructor({ repository, passwordHasher }) {
