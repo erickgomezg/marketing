@@ -114,13 +114,13 @@ FROM public.usp_photobook_access(
 ) AS f(result)
 \gset
 
-SELECT count(*) AS gallery_photo_count
+SELECT 1 / CASE WHEN count(*) = 1 THEN 1 ELSE 0 END AS gallery_list_assertion
 FROM public.usp_photobook_gallery('list', :'found_access_id', :'session_id', 1, NULL);
 
-SELECT count(*) AS single_photo_count
+SELECT 1 / CASE WHEN count(*) = 1 THEN 1 ELSE 0 END AS gallery_photo_assertion
 FROM public.usp_photobook_gallery('photo', :'found_access_id', :'session_id', 1, :'photo_id');
 
-SELECT count(*) AS exposed_hash_count
+SELECT CASE WHEN count(*) = 0 THEN 1 ELSE 1 / 0 END AS access_hash_redaction_assertion
 FROM public.usp_photobook_access(
   'list', '11111111-1111-4111-8111-111111111111', NULL, :'session_id',
   NULL, NULL, NULL, NULL, 900, 5
@@ -134,7 +134,7 @@ SELECT * FROM public.usp_photobook_access(
   'login_failure', NULL, NULL, NULL, 'pb_validation', NULL, NULL, NULL, 900, 5
 );
 
-SELECT count(*) AS deleted_photo_count
+SELECT 1 / CASE WHEN count(*) = 1 THEN 1 ELSE 0 END AS photo_delete_assertion
 FROM public.usp_photobook_photo(
   'delete', '11111111-1111-4111-8111-111111111111', :'photo_id',
   NULL, NULL, NULL, NULL, NULL, NULL, NULL, 0
@@ -142,7 +142,7 @@ FROM public.usp_photobook_photo(
 
 RESET ROLE;
 
-SELECT count(*) AS audit_event_count
+SELECT 1 / CASE WHEN count(*) >= 6 THEN 1 ELSE 0 END AS audit_trail_assertion
 FROM public.photobook_audit_log
 WHERE session_id = :'session_id';
 SQL
