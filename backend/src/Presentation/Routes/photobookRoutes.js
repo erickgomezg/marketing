@@ -41,7 +41,7 @@ export function createPhotobookRoutes({ service, photoService, authenticate, req
 
   router.get('/sessions/:sessionId/photos', async (request, response, next) => {
     if (!uuidPattern.test(request.params.sessionId)) return response.status(400).json({ error: 'Identificador inválido.' });
-    try { response.json(await photoService.listPhotos(request.auth.UserId, request.params.sessionId)); }
+    try { response.set('Cache-Control', 'no-store'); response.json(await photoService.listPhotos(request.auth.UserId, request.params.sessionId)); }
     catch (error) { next(error); }
   });
 
