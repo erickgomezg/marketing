@@ -58,7 +58,7 @@ try {
   ];
   for (const schemaFile of schemaFiles) {
     const schema = await readFile(fileURLToPath(new URL(schemaFile.path, import.meta.url)), 'utf8');
-    for (const batch of schema.split(/^\\s*GO\\s*$/gim).map((batch) => batch.trim()).filter(Boolean)) {
+    for (const batch of schema.split(/^\s*GO\s*$/gim).map((batch) => batch.trim()).filter(Boolean)) {
       await databaseConnection.request().batch(batch);
     }
     console.log(JSON.stringify({ level: 'info', event: schemaFile.event }));
