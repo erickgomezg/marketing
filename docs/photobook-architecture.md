@@ -1,6 +1,6 @@
 # Photobook — Arquitectura
 
-**Estado:** diseño revisado; pendiente de validación aislada.  
+**Estado:** implementación de Fase 1 preparada en `dev`; pendiente de ejecución y validación en PostgreSQL aislado.  
 **Rama:** `dev`.  
 **Fecha:** 2026-12-07.
 
@@ -81,9 +81,11 @@ El `access_id` y el `session_id` nunca son secretos ni autorizan por sí solos. 
 - Todas las rutas administrativas exigen JWT de usuario activo y rol exacto `Administrador`.
 - Las funciones administrativas repiten la validación del actor en base de datos.
 - El rol `Viewer` no recibe autorización de administración Photobook.
-- Funciones `SECURITY DEFINER`: owner dedicado no-login, `search_path` fijo, revocación a PUBLIC y EXECUTE explícito sólo al runtime requerido.
+- Funciones `SECURITY DEFINER`: owner dedicado `photobook_owner` (`NOLOGIN`, `NOINHERIT`, `NOSUPERUSER`, `NOCREATEDB`, `NOCREATEROLE`, `NOREPLICATION`), `search_path = pg_catalog, public`, revocación a PUBLIC y EXECUTE explícito sólo al runtime requerido.
+- `photobook_owner` recibe SELECT sobre `app_user` y propiedad de las cuatro tablas y cuatro funciones Photobook. No se concede membresía de ese rol al runtime.
+- El inicializador, después de sus grants globales heredados, detecta si existe `photobook_session`, revoca DML directo del runtime en las cuatro tablas y concede EXECUTE sólo sobre las cuatro funciones Photobook.
 - El runtime no debe ser superusuario ni propietario de las tablas/funciones.
-- El inicializador actual concede DML global y EXECUTE global. Debe corregirse con una auditoría transversal de Auth, Meta y WhatsApp; no se cambiarán grants globales de forma aislada.
+- El inicializador conserva temporalmente sus grants globales heredados para no romper Auth, Meta y WhatsApp. Para Photobook añade una excepción explícita de mínimo privilegio después de esos grants; no se cambian permisos globales de otros módulos.
 - La conexión por defecto del backend usa `app_user`, y la auditoría anterior lo identificó como superusuario. Confirmar configuración efectiva sin mostrar secretos y migrar runtime a un rol no privilegiado antes de habilitar el módulo.
 - Rate limit en gateway/API y bloqueo atómico en DB; mensajes de login genéricos.
 - Auditoría sin contraseñas, hashes, tokens ni URLs firmadas.
