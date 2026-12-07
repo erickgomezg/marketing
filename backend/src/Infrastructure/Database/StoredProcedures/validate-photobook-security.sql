@@ -43,7 +43,11 @@ SELECT
   p.prosecdef AS security_definer,
   p.proconfig AS configuracion,
   has_function_privilege('ai_marketing_app', p.oid, 'EXECUTE') AS runtime_execute,
-  has_function_privilege('PUBLIC', p.oid, 'EXECUTE') AS public_execute
+  EXISTS (
+    SELECT 1
+    FROM aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) acl
+    WHERE acl.grantee = 0 AND acl.privilege_type = 'EXECUTE'
+  ) AS public_execute
 FROM pg_proc p
 JOIN pg_namespace n ON n.oid = p.pronamespace
 WHERE n.nspname = 'public'
