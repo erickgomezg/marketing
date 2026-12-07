@@ -4,7 +4,9 @@ set -euo pipefail
 # Ejecutar sólo en una estación local de desarrollo. Nunca apunta al stack
 # Docker Compose del proyecto ni a la base de datos de producción.
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-CONTAINER="photobook-phase1-validation-$$"
+CONTAINER="photobook-phase1-validation-$"
+MEMORY="${PHOTOBOOK_TEST_MEMORY:-384m}"
+CPUS="${PHOTOBOOK_TEST_CPUS:-1}"
 PORT="${PHOTOBOOK_TEST_PORT:-55439}"
 IMAGE="${PHOTOBOOK_POSTGRES_IMAGE:-postgres:17-alpine}"
 SQL_DIR="$ROOT_DIR/backend/src/Infrastructure/Database/StoredProcedures"
@@ -21,7 +23,7 @@ fi
 
 echo "[1/5] Iniciando PostgreSQL aislado ($IMAGE) en 127.0.0.1:$PORT..."
 docker run -d --name "$CONTAINER" \
-  --memory=384m --cpus=1 \
+  --memory="$MEMORY" --cpus="$CPUS" \
   -e POSTGRES_USER=app_user \
   -e POSTGRES_PASSWORD=photobook-local-only \
   -e POSTGRES_DB=photobook_validation \
