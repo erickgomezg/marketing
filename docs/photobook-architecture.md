@@ -1,6 +1,6 @@
 # Photobook — Arquitectura
 
-**Estado:** Fase 1 validada en PostgreSQL aislado; Fase 2 de administración implementada en `dev`, pendiente de validación CI y activación controlada de la migración en producción.  
+**Estado:** Fase 1 validada en PostgreSQL 17 aislado; Fases 2 a 5 implementadas en `dev`; pendientes aprovisionamiento privado de MinIO, activación controlada de migración y validación integral.  
 **Rama:** `dev`.  
 **Fecha:** 2026-12-07.
 
@@ -98,8 +98,12 @@ El `access_id` y el `session_id` nunca son secretos ni autorizan por sí solos. 
 - No se cambiará la política del bucket compartido ni se habilitará acceso anónimo.
 - La clave de objeto se genera en backend con aleatoriedad criptográfica y no contiene el nombre original ni IDs secuenciales.
 - No entregar credenciales MinIO al navegador.
-- El adapter futuro tendrá operaciones acotadas: put, get/stream, remove y presignedGet.
-- Autorizar antes de emitir URL prefirmada de lectura de vida corta.
+- El adapter `PhotobookMinioStorage` usa credenciales dedicadas `PHOTOBOOK_MINIO_ACCESS_KEY` y `PHOTOBOOK_MINIO_SECRET_KEY`; nunca reutiliza las credenciales root del bucket compartido.
+- El adapter implementa put, remove y `presignedGet`.
+- Las URLs prefirmadas duran 300 segundos y se publican a través de `/photobook-media/` en Nginx. Nginx llega a MinIO mediante la red interna dedicada `minio-proxy`; el navegador no accede directamente al servicio MinIO.
+- `PHOTOBOOK_PUBLIC_MEDIA_BASE_URL` debe ser el origen HTTPS público de la aplicación, sin ruta adicional.
+- El bucket debe seguir privado. La cuenta de servicio requiere permisos limitados al bucket Photobook: `s3:ListBucket`, `s3:GetBucketLocation`, `s3:PutObject`, `s3:GetObject` y `s3:DeleteObject`.
+- La carga acepta JPG/JPEG, PNG y WebP con validación de firma de archivo y límite de 20 MiB por fotografía.
 - Validar MIME real, extensión, tamaño y dimensiones antes de publicar metadatos.
 - El inicializador actual sólo crea el bucket configurado y no establece una política específica. El bucket dedicado y su service account aún no existen; deben aprovisionarse antes de habilitar cargas.
 - La eliminación de metadatos y del objeto físico debe ser reconciliable; no borrar el objeto antes de confirmar autorización.
@@ -126,17 +130,21 @@ El SQL está preparado como migración de Fase 1, pero no es contrato de producc
 
 ## 10. Bloqueos antes de activar
 
-- Confirmar qué usuario DB usa el backend en local y producción; eliminar el uso runtime de superusuario.
-- Diseñar y probar grants mínimos sin regresiones en módulos existentes.
-- Probar el SQL en PostgreSQL aislado.
-- Definir límites de tamaño, formatos permitidos, política de originales/miniaturas y retención.
-- Confirmar que el bucket MinIO se mantiene privado y que la política no afecta otros módulos.
+- Aprovisionar `photobook-private` como bucket privado en MinIO.
+- Crear una cuenta de servicio MinIO dedicada y limitada al bucket; cargar sus credenciales en `PHOTOBOOK_MINIO_ACCESS_KEY` y `PHOTOBOOK_MINIO_SECRET_KEY`.
+- Configurar `PHOTOBOOK_PUBLIC_MEDIA_BASE_URL` con el origen público HTTPS de la aplicación.
+- Aplicar la migración PostgreSQL de forma controlada, después de respaldo y autorización explícita. El SQL continúa fuera de `schemaFiles`.
+- Validar la configuración de red y proxy de medios en el despliegue real sin exponer el puerto MinIO al exterior.
+- Completar pruebas integrales de RBAC, acceso portal, expiración, revocación, carga, descarga y regresión.
 
 ## 11. Estado operativo
 
-- Fase 1: migración y grants superaron la validación aislada en PostgreSQL 17. El SQL continúa excluido de `schemaFiles` y no se ha aplicado a la base de datos real.
-- Fase 2: `dev` contiene el repositorio `PostgresPhotobookRepository`, `PhotobookAdministrationService`, rutas administrativas protegidas por JWT + `Administrador` y pantalla de gestión de sesiones.
-- La administración permite crear, listar, editar, activar/desactivar, archivar sesiones y regenerar credenciales. La contraseña se genera aleatoriamente, se almacena sólo como hash Argon2id y se devuelve una sola vez.
-- El workflow de GitHub Actions valida sintaxis, pruebas unitarias del servicio y migración/grants en PostgreSQL aislado.
-- No se han aplicado migraciones a PostgreSQL real ni se han aprovisionado bucket/service account MinIO. No se debe habilitar el uso operativo hasta aprobar y ejecutar esos pasos de forma controlada.
-- Fases 3 a 6 siguen pendientes.
+- **Fase 1:** migración y grants validados en PostgreSQL 17 aislado; no aplicados a la base real.
+- **Fase 2:** administración de sesiones y credenciales implementada en `dev`.
+- **Fase 3:** carga privada a MinIO, validación de firmas JPG/PNG/WebP, límite 20 MiB, metadatos y borrado implementados en `dev`.
+- **Fase 4:** login público con mensajes genéricos, rate limit, bloqueo DB, JWT de portal corto y cookie HttpOnly implementados en `dev`.
+- **Fase 5:** galería de cliente y URLs firmadas de 300 segundos implementadas en `dev`; Nginx proxifica los objetos por una red interna dedicada.
+- **Fase 6:** pruebas unitarias y build frontend incluidos en GitHub Actions; faltan pruebas integrales de extremo a extremo y regresión en despliegue controlado.
+- GitHub Actions ha validado sintaxis del backend, pruebas unitarias de administración, frontend y seguridad PostgreSQL aislada. El workflow no modifica la infraestructura de producción.
+- La migración SQL sigue excluida de `schemaFiles`; no se ha aplicado a la base de datos real. El bucket privado y la cuenta de servicio MinIO dedicados todavía no se han aprovisionado.
+- **No desplegar ni habilitar el módulo en producción** hasta completar los bloqueos de la sección 10 y autorizar la migración.
