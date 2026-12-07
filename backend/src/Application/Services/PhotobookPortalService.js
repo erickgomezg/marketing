@@ -6,10 +6,14 @@ export class PhotobookPortalService {
   async login(username, password) {
     const normalizedUsername = typeof username === 'string' ? username.trim().slice(0, 80) : '';
     const validPassword = typeof password === 'string' && password.length >= 1 && password.length <= 256;
+    const candidatePassword = typeof password === 'string' && password.length <= 256 ? password : 'invalid-password';
     const access = normalizedUsername
       ? await this.repository.lookupAccess(normalizedUsername)
       : null;
-    if (!access || !validPassword || !(await this.passwordHasher.verify(access.password_hash, password))) {
+    const verified = access
+      ? await this.passwordHasher.verify(access.password_hash, candidatePassword)
+      : (await this.passwordHasher.hash(candidatePassword), false);
+    if (!access || !validPassword || !verified) {
       if (normalizedUsername) await this.repository.loginFailure(normalizedUsername);
       throw Object.assign(new Error('Invalid credentials'), { code: 'PHOTOBOOK_INVALID_CREDENTIALS' });
     }
