@@ -9,6 +9,7 @@ export function createPhotobookPortalRoutes({ service, tokenService }) {
   router.post('/login', async (request, response) => {
     try {
       const result = await service.login(request.body?.username, request.body?.password);
+      response.set('Cache-Control', 'no-store');
       response.cookie(COOKIE_NAME, result.token, {
         httpOnly: true, secure: request.secure, sameSite: 'strict',
         path: '/api/photobook/public', maxAge: result.expiresIn * 1000,
