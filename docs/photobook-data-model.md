@@ -142,7 +142,7 @@ Las acciones de autenticación interna sólo se invocan desde backend; nunca se 
 
 - Owner dedicado: `photobook_owner`, `NOLOGIN`, `NOINHERIT`, `NOSUPERUSER`, `NOCREATEDB`, `NOCREATEROLE`, `NOREPLICATION`.
 - El owner recibe `USAGE` en `public`, `SELECT` sobre `app_user`, y es propietario de las cuatro tablas y cuatro funciones Photobook.
-- Las funciones usan `SECURITY DEFINER SET search_path = pg_catalog, public`; los objetos de negocio están cualificados con esquema.
+- Las funciones usan `SECURITY DEFINER SET search_path = pg_catalog, pg_temp`; los objetos de negocio están cualificados con esquema.
 - PUBLIC no recibe EXECUTE ni privilegios sobre tablas Photobook.
 - El runtime no recibe DML sobre tablas Photobook. El inicializador aplica esta excepción después de sus grants generales y concede EXECUTE explícito sólo a las funciones Photobook.
 - No se cambia el esquema de permisos de Auth, Meta o WhatsApp; el permiso directo actual de runtime sobre sus tablas queda fuera del alcance de esta migración.
