@@ -1,24 +1,24 @@
 # Photobook — Modelo de datos y migración
 
-**Estado:** propuesta inicial, pendiente de revisión.  
+**Estado:** diseño revisado, SQL pendiente de validación aislada.  
 **Motor:** PostgreSQL 17.  
 **Fecha:** 2026-12-07.
 
 ## 1. Convenciones
 
-- Esquema `public`, coherente con el backend actual.
-- UUID para identificadores de entidades.
-- Timestamps `timestamptz` almacenados en UTC.
+- Esquema `public`, coherente con la aplicación actual.
+- UUID como identificadores.
+- Timestamps `timestamptz` en UTC.
 - Nombres `snake_case`.
 - Integridad mediante PK, FK, UNIQUE y CHECK.
-- Acceso de negocio exclusivamente por funciones PostgreSQL `usp_photobook_*` con parámetro inicial `p_accion varchar(20)`.
-- Las funciones administrativas verifican actor activo con rol `Administrador`.
+- Acceso de negocio exclusivamente mediante funciones `usp_photobook_*` con parámetro inicial `p_accion varchar(20)`.
+- Operaciones administrativas verifican actor activo con rol exacto `Administrador`.
 
 ## 2. Entidades
 
 ### photobook_session
 
-Representa una colección fotográfica.
+Representa una sesión fotográfica.
 
 | Campo | Tipo | Regla |
 |---|---|---|
@@ -30,121 +30,141 @@ Representa una colección fotográfica.
 | created_by | uuid | FK app_user |
 | created_at / updated_at | timestamptz | auditoría temporal |
 
-### photobook_client
-
-Persona/cliente que puede recibir acceso a galerías.
-
-| Campo | Tipo | Regla |
-|---|---|---|
-| client_id | uuid | PK |
-| display_name | varchar(180) | requerido |
-| email | varchar(320) | opcional |
-| phone | varchar(40) | opcional |
-| is_active | boolean | default true |
-| created_by | uuid | FK app_user |
-| created_at / updated_at | timestamptz | auditoría temporal |
-
-No se impone unicidad global al correo en esta propuesta: un correo compartido puede representar más de un cliente y la regla de deduplicación debe confirmarse con el flujo de negocio.
-
 ### photobook_access
 
-Relación cliente-sesión y credencial de acceso.
+Credencial única de acceso por sesión (relación 1:1).
 
 | Campo | Tipo | Regla |
 |---|---|---|
 | access_id | uuid | PK |
-| session_id | uuid | FK photobook_session |
-| client_id | uuid | FK photobook_client |
-| password_hash | varchar(255) | Argon2id; nunca texto plano |
+| session_id | uuid | FK UNIQUE photobook_session |
+| username | varchar(80) | requerido, único, generado aleatoriamente |
+| password_hash | varchar(255) | Argon2id, nunca texto plano |
+| credential_version | integer | default 1; aumenta al regenerar contraseña |
+| failed_attempts | integer | contador de intentos fallidos |
+| locked_until | timestamptz | bloqueo temporal opcional |
 | expires_at | timestamptz | opcional |
 | revoked_at | timestamptz | opcional |
 | created_by | uuid | FK app_user |
-| created_at | timestamptz | auditoría temporal |
+| created_at / updated_at | timestamptz | auditoría temporal |
 
-UNIQUE `(session_id, client_id)` mantiene una relación activa lógica por pareja. Si se requiere historial de múltiples credenciales emitidas, se deberá separar una entidad de credenciales/versiones antes de implementar; no se debe sobrescribir silenciosamente el historial.
+Reglas:
+- UNIQUE `session_id`: exactamente un registro de acceso por sesión.
+- UNIQUE `lower(username)`: no distinguir mayúsculas/minúsculas.
+- El username se mantiene al regenerar contraseña.
+- La contraseña en claro se genera en backend y se entrega una sola vez.
+- La regeneración actualiza hash, incrementa versión y reinicia bloqueo/contador.
+- No se permite recuperar la contraseña anterior.
 
 ### photobook_photo
 
-Metadatos de una fotografía almacenada en MinIO.
+Metadatos de una fotografía privada almacenada en MinIO.
 
 | Campo | Tipo | Regla |
 |---|---|---|
 | photo_id | uuid | PK |
 | session_id | uuid | FK photobook_session |
-| object_key | varchar(512) | clave interna privada |
-| original_filename | varchar(255) | sólo metadato saneado |
+| object_key | varchar(512) | clave interna privada, UNIQUE |
+| original_filename | varchar(255) | metadato saneado |
 | content_type | varchar(100) | MIME validado |
 | size_bytes | bigint | mayor que cero |
 | width / height | integer | opcional |
-| sort_order | integer | orden en galería |
+| sort_order | integer | orden de galería |
 | uploaded_by | uuid | FK app_user |
 | created_at | timestamptz | auditoría temporal |
 | deleted_at | timestamptz | borrado lógico |
 
-UNIQUE `object_key`; índices por `session_id, sort_order` y por accesos vigentes.
-
 ### photobook_audit_log
 
-Registro mínimo de acciones administrativas y de seguridad.
+Registro mínimo de acciones administrativas y seguridad.
 
 | Campo | Tipo | Regla |
 |---|---|---|
 | audit_id | uuid | PK |
 | actor_user_id | uuid | FK app_user, nullable para eventos de portal |
-| client_id / session_id | uuid | referencias opcionales |
+| session_id | uuid | FK photobook_session, nullable |
+| access_id | uuid | FK photobook_access, nullable |
 | action | varchar(80) | requerido |
 | details | jsonb | sólo metadatos no secretos |
 | created_at | timestamptz | default now() |
 
-No almacenar contraseñas, hashes de contraseñas, tokens de acceso, secretos MinIO ni URLs prefirmadas.
+Nunca registrar contraseñas, hashes, tokens, secretos MinIO ni URLs prefirmadas.
 
 ## 3. Relaciones
 
 - `app_user 1:N photobook_session` por creador.
-- `app_user 1:N photobook_client` por creador.
-- `photobook_session N:M photobook_client` mediante `photobook_access`.
+- `photobook_session 1:1 photobook_access`.
 - `photobook_session 1:N photobook_photo`.
-- Eventos auditables referencian actor, cliente y/o sesión.
+- Eventos auditables pueden referenciar actor, sesión y acceso.
+- No existen tablas `photobook_client` ni de grupos.
 
-## 4. Reglas de autorización
+## 4. Autorización
 
-- Administrador: administración total del módulo.
+- Administrador: administra sesiones, credenciales y fotos.
 - Viewer: sin permisos de administración ni carga.
-- Cliente externo: sólo lectura de las fotos de sesiones asociadas a su acceso, mientras cliente y acceso estén activos, no revocados y no vencidos.
-- Toda consulta de foto debe comprobar la relación de acceso; no basta con conocer `photo_id` o `session_id`.
-- La autorización se aplica también al generar URL prefirmada, no sólo al listar la galería.
+- Cliente externo: sólo lectura de la galería de la sesión autenticada.
+- Toda operación de galería verifica JWT de portal y además comprueba en DB que access_id, session_id y credential_version coincidan con un acceso vigente, no revocado, no vencido, no bloqueado y asociado a una sesión Active.
+- Conocer UUID de sesión, foto o acceso no concede autorización.
 
-## 5. Índices propuestos
+## 5. Índices
 
-- `photobook_access(client_id, session_id)` UNIQUE.
-- `photobook_access(session_id)`.
+- UNIQUE sobre `photobook_access(session_id)`.
+- UNIQUE sobre `lower(username)`.
 - `photobook_photo(session_id, deleted_at, sort_order)`.
-- `photobook_photo(object_key)` UNIQUE.
+- UNIQUE sobre `photobook_photo(object_key)`.
 - `photobook_audit_log(created_at)`.
 - `photobook_session(status, event_date)`.
 
-## 6. Migración y rollback
+## 6. Flujo de credenciales
 
-La migración será aditiva: crear tablas, índices y funciones nuevas sin alterar tablas existentes ni cambiar roles globales.
+1. Backend genera username aleatorio y contraseña criptográficamente aleatoria.
+2. Backend calcula Argon2id.
+3. Una sola operación transaccional crea sesión y acceso con hash.
+4. La respuesta devuelve la contraseña en claro sólo una vez al administrador.
+5. Regenerar contraseña conserva username, cambia hash, incrementa credential_version y limpia intentos/bloqueo.
+6. Revocar o archivar sesión bloquea acceso futuro.
 
-Orden previsto:
-1. Crear tablas y constraints.
-2. Crear índices.
-3. Crear funciones `usp_photobook_*`.
-4. Ajustar grants con un cambio separado y auditado en el inicializador.
-5. Añadir el script a `schemaFiles` sólo después de pruebas en una base aislada.
+La contraseña no se almacena en texto plano ni se registra en logs/auditoría. Si se pierde la respuesta de creación, se regenera la contraseña; nunca se recupera la anterior.
+
+## 7. Funciones PostgreSQL previstas
+
+Todas reciben `p_accion varchar(20)` como primer parámetro:
+
+- `usp_photobook_session`: create (inserta sesión y acceso atómicamente), list, get, update, archive.
+- `usp_photobook_access`: list, regenerate, revoke, authenticate_lookup, login_failure, login_success.
+- `usp_photobook_photo`: create, list, delete.
+- `usp_photobook_gallery`: list, photo.
+
+Las acciones de autenticación interna sólo se invocan desde backend; nunca se exponen como rutas directas ni devuelven hashes al navegador. La función gallery recibe access_id, session_id y credential_version procedentes de un JWT validado y vuelve a verificar el estado en DB.
+
+## 8. Migración y rollback
+
+La migración será aditiva y no debe alterar tablas existentes ni permisos globales de otros módulos.
+
+Orden:
+1. Revisar usuario DB real de runtime y sustituir cualquier uso de superusuario por rol no privilegiado.
+2. Diseñar owner dedicado no-login para funciones `SECURITY DEFINER`.
+3. Crear tablas, constraints e índices.
+4. Crear funciones y revocar EXECUTE a PUBLIC.
+5. Conceder sólo permisos explícitos al runtime y validar que no tenga DML directo en tablas Photobook.
+6. Probar en PostgreSQL aislado con roles equivalentes a local/producción.
+7. Auditar regresión de Auth, Meta y WhatsApp.
+8. Añadir script a `schemaFiles` sólo después de aprobación y validación.
 
 Rollback:
 - Deshabilitar primero rutas/casos de uso Photobook.
-- Revocar EXECUTE de funciones Photobook al runtime.
-- Retirar tablas y funciones sólo si se confirma que no contienen datos que deban conservarse y existe respaldo verificado.
-- No ejecutar DROP automático en producción como parte del despliegue.
+- Revocar EXECUTE de funciones Photobook.
+- Conservar datos; retirar tablas sólo con aprobación explícita y respaldo verificado.
+- No ejecutar DROP automático en producción.
 
-## 7. Decisiones pendientes antes de implementar
+## 9. Pendientes de producto/operación
 
-- ¿Un cliente puede compartir correo/teléfono con otro? La propuesta permite correos repetidos.
-- ¿Una pareja cliente-sesión tendrá una sola credencial vigente o historial de credenciales? La propuesta inicial limita a una relación.
-- ¿Qué formatos y tamaño máximo de fotografía se permitirán?
-- ¿Se conservará el archivo original además de una versión optimizada/thumbnail?
-- ¿El acceso público se autenticará con correo + contraseña o con código/contraseña de sesión?
-- ¿Cuál será la retención y política de eliminación de fotografías?
+- Formatos de imagen permitidos y tamaño máximo.
+- Conservar original, generar miniaturas o ambas.
+- Retención y eliminación definitiva.
+- Duración de JWT del portal y expiración opcional de credenciales.
+- Política de intentos fallidos/bloqueo y rate limit de API.
+
+## 10. Estado
+
+Este documento y el SQL son diseño/propuesta. No se han ejecutado en PostgreSQL ni integrado al inicializador. No hay endpoints, UI ni operaciones MinIO Photobook implementadas.
