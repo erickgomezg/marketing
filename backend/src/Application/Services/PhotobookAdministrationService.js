@@ -10,7 +10,7 @@ export class PhotobookAdministrationService {
 
   async createSession(actorUserId, input = {}) {
     const title = typeof input.title === 'string' ? input.title.trim() : '';
-    const description = input.description == null ? null : String(input.description).trim();
+    const descriptionText = input.description == null ? '' : String(input.description).trim();\n    const description = descriptionText || null;
     if (!title || title.length > 180 || (description && description.length > 2000) || !validDate(input.eventDate)) {
       throw Object.assign(new Error('Invalid session data'), { code: 'INVALID_PHOTOBOOK_SESSION' });
     }
