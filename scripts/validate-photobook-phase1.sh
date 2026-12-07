@@ -4,7 +4,7 @@ set -euo pipefail
 # Ejecutar sólo en una estación local de desarrollo. Nunca apunta al stack
 # Docker Compose del proyecto ni a la base de datos de producción.
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-CONTAINER="photobook-phase1-validation-$"
+CONTAINER="photobook-phase1-validation-${PHOTOBOOK_TEST_CONTAINER_SUFFIX:-$(date +%s)}"
 MEMORY="${PHOTOBOOK_TEST_MEMORY:-384m}"
 CPUS="${PHOTOBOOK_TEST_CPUS:-1}"
 PORT="${PHOTOBOOK_TEST_PORT:-55439}"
