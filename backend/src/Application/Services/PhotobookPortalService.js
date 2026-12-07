@@ -40,7 +40,7 @@ export class PhotobookPortalService {
       filename: photo.original_filename,
       contentType: photo.content_type,
       sizeBytes: Number(photo.size_bytes),
-      url: await this.repository.photoUrl(photo.object_key),
+      url: await this.storage.presignedGet(photo.object_key, 300),
     };
   }
 }
