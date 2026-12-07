@@ -25,9 +25,11 @@ Photobook es un módulo integrado en AI Marketing Manager para administrar sesio
 - `executeFunction(name, values)` ejecuta funciones `usp_*` y devuelve el primer campo de cada fila como `recordset`.
 - Inicializador: `Infrastructure/Database/initialize.js`.
 - El inicializador carga tres scripts existentes y concede DML sobre todas las tablas públicas y EXECUTE sobre todas las funciones al usuario de aplicación configurado.
-- La conexión de PostgreSQL usa por defecto `PGUSER || POSTGRES_USER || 'app_user'`; la auditoría previa observó que el rol `app_user` era superusuario. Debe verificarse qué usuario usa realmente el backend en cada entorno. No se debe activar Photobook mientras el runtime pueda conectarse como superusuario.
-- MinIO actual: `Infrastructure/Storage/minio.js`; sólo comprueba que exista el bucket configurado.
-- Bucket por defecto: `ai-marketing-manager`.
+- El backend usa `ai_marketing_app` como runtime en el Compose inspeccionado; es `NOSUPERUSER`, sin membresías, con `USAGE` pero sin `CREATE` en `public`.
+- La auditoría observó que `app_user` es superusuario y propietario de las tablas/funciones existentes; el runtime tiene DML sobre las 15 tablas existentes y EXECUTE sobre casi todas las funciones. No hay default privileges configurados.
+- Las únicas funciones existentes `SECURITY DEFINER` son las dos de WhatsApp, propiedad de `app_user`, con `search_path=public`. Se mantienen fuera del alcance de esta fase para evitar regresiones.
+- MinIO actual: `Infrastructure/Storage/minio.js` sólo comprueba que exista el bucket. Compose configura el backend con las mismas credenciales que MinIO usa como root; Photobook no reutilizará esas credenciales.
+- Bucket compartido actual: `ai-marketing-manager`; Photobook usará un bucket privado separado.
 - Roles existentes: `Administrador` y `Viewer`.
 
 ## 3. Arquitectura Clean
@@ -86,20 +88,21 @@ El `access_id` y el `session_id` nunca son secretos ni autorizan por sí solos. 
 - El inicializador, después de sus grants globales heredados, detecta si existe `photobook_session`, revoca DML directo del runtime en las cuatro tablas y concede EXECUTE sólo sobre las cuatro funciones Photobook.
 - El runtime no debe ser superusuario ni propietario de las tablas/funciones.
 - El inicializador conserva temporalmente sus grants globales heredados para no romper Auth, Meta y WhatsApp. Para Photobook añade una excepción explícita de mínimo privilegio después de esos grants; no se cambian permisos globales de otros módulos.
-- La conexión por defecto del backend usa `app_user`, y la auditoría anterior lo identificó como superusuario. Confirmar configuración efectiva sin mostrar secretos y migrar runtime a un rol no privilegiado antes de habilitar el módulo.
 - Rate limit en gateway/API y bloqueo atómico en DB; mensajes de login genéricos.
 - Auditoría sin contraseñas, hashes, tokens ni URLs firmadas.
 
 ## 7. MinIO
 
-- Objetos privados; no hacer público el bucket compartido.
+- Se reutiliza el servicio MinIO existente, pero Photobook tendrá un bucket dedicado `photobook-private`, separado de `ai-marketing-manager`.
+- El bucket Photobook será privado y tendrá una cuenta de servicio independiente con permisos limitados a ese bucket. El backend Photobook no utilizará las credenciales root que hoy recibe la aplicación.
+- No se cambiará la política del bucket compartido ni se habilitará acceso anónimo.
 - La clave de objeto se genera en backend con aleatoriedad criptográfica y no contiene el nombre original ni IDs secuenciales.
 - No entregar credenciales MinIO al navegador.
-- Ampliar el adapter mediante interfaz acotada: put, get/stream, remove y presignedGet.
-- Autorizar antes de emitir URL prefirmada de vida corta.
-- Validar MIME real, extensión, tamaño y límites por sesión.
-- Verificar la política actual del bucket y el impacto sobre otros módulos antes de reutilizarlo para fotografías.
-- No cambiar bucket, políticas o secretos existentes en esta fase.
+- El adapter futuro tendrá operaciones acotadas: put, get/stream, remove y presignedGet.
+- Autorizar antes de emitir URL prefirmada de lectura de vida corta.
+- Validar MIME real, extensión, tamaño y dimensiones antes de publicar metadatos.
+- El inicializador actual sólo crea el bucket configurado y no establece una política específica. El bucket dedicado y su service account aún no existen; deben aprovisionarse antes de habilitar cargas.
+- La eliminación de metadatos y del objeto físico debe ser reconciliable; no borrar el objeto antes de confirmar autorización.
 
 ## 8. Persistencia y contrato de funciones
 
@@ -110,7 +113,7 @@ Funciones previstas, agrupadas por entidad y con `p_accion`:
 - `usp_photobook_photo`: create, list, delete.
 - `usp_photobook_gallery`: list y photo; requiere contexto autenticado (access_id, session_id y credential_version) y vuelve a validar acceso vigente.
 
-El borrador SQL aún no es contrato de producción. Antes de integrarlo debe validarse la firma exacta de cada función contra repositorios y la política de grants. La función de creación atómica evita sesiones huérfanas sin credenciales.
+El SQL está preparado como migración de Fase 1, pero no es contrato de producción hasta pasar la validación aislada. Las firmas de las cuatro funciones están alineadas con el bloque condicional de grants del inicializador. La función de creación atómica evita sesiones huérfanas sin credenciales.
 
 ## 9. Fases actualizadas
 
