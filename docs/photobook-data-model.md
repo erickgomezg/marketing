@@ -1,6 +1,6 @@
 # Photobook — Modelo de datos y migración
 
-**Estado:** diseño revisado, SQL pendiente de validación aislada.  
+**Estado:** modelo y controles de Fase 1 implementados en `dev`; SQL pendiente de validación aislada.  
 **Motor:** PostgreSQL 17.  
 **Fecha:** 2026-12-07.
 
@@ -137,7 +137,17 @@ Todas reciben `p_accion varchar(20)` como primer parámetro:
 
 Las acciones de autenticación interna sólo se invocan desde backend; nunca se exponen como rutas directas ni devuelven hashes al navegador. La función gallery recibe access_id, session_id y credential_version procedentes de un JWT validado y vuelve a verificar el estado en DB.
 
-## 8. Migración y rollback
+## 8. Propiedad y permisos PostgreSQL
+
+- Owner dedicado: `photobook_owner`, `NOLOGIN`, `NOINHERIT`, `NOSUPERUSER`, `NOCREATEDB`, `NOCREATEROLE`, `NOREPLICATION`.
+- El owner recibe `USAGE` en `public`, `SELECT` sobre `app_user`, y es propietario de las cuatro tablas y cuatro funciones Photobook.
+- Las funciones usan `SECURITY DEFINER SET search_path = pg_catalog, public`; los objetos de negocio están cualificados con esquema.
+- PUBLIC no recibe EXECUTE ni privilegios sobre tablas Photobook.
+- El runtime no recibe DML sobre tablas Photobook. El inicializador aplica esta excepción después de sus grants generales y concede EXECUTE explícito sólo a las funciones Photobook.
+- No se cambia el esquema de permisos de Auth, Meta o WhatsApp; el permiso directo actual de runtime sobre sus tablas queda fuera del alcance de esta migración.
+- La migración requiere un usuario de inicialización con capacidad de crear roles y transferir propiedad. No debe ejecutarse con el runtime.
+
+## 9. Migración y rollback
 
 La migración será aditiva y no debe alterar tablas existentes ni permisos globales de otros módulos.
 
@@ -157,7 +167,7 @@ Rollback:
 - Conservar datos; retirar tablas sólo con aprobación explícita y respaldo verificado.
 - No ejecutar DROP automático en producción.
 
-## 9. Pendientes de producto/operación
+## 10. Pendientes de producto/operación
 
 - Formatos de imagen permitidos y tamaño máximo.
 - Conservar original, generar miniaturas o ambas.
@@ -165,6 +175,6 @@ Rollback:
 - Duración de JWT del portal y expiración opcional de credenciales.
 - Política de intentos fallidos/bloqueo y rate limit de API.
 
-## 10. Estado
+## 11. Estado
 
-Este documento y el SQL son diseño/propuesta. No se han ejecutado en PostgreSQL ni integrado al inicializador. No hay endpoints, UI ni operaciones MinIO Photobook implementadas.
+El modelo y los controles de seguridad de Fase 1 están incorporados en `dev`. El SQL sigue excluido de `schemaFiles` para impedir que un reinicio de producción lo aplique sin validación y autorización. No se ha ejecutado en PostgreSQL. No hay endpoints, UI ni operaciones MinIO Photobook implementadas.
