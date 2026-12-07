@@ -1,10 +1,15 @@
-name: Photobook Phase 1 validation
+name: Photobook validation
 
 on:
   push:
     branches:
       - dev
     paths:
+      - 'backend/src/Application/Services/PhotobookAdministrationService.js'
+      - 'backend/src/Application/Services/PhotobookAdministrationService.test.js'
+      - 'backend/src/Infrastructure/Repositories/PostgresPhotobookRepository.js'
+      - 'backend/src/Presentation/Routes/photobookRoutes.js'
+      - 'backend/src/main.js'
       - 'backend/src/Infrastructure/Database/StoredProcedures/postgresql-photobook.sql'
       - 'backend/src/Infrastructure/Database/StoredProcedures/validate-photobook-security.sql'
       - 'backend/src/Infrastructure/Database/initialize.js'
@@ -16,12 +21,27 @@ permissions:
   contents: read
 
 jobs:
-  postgres-security:
+  administration-and-database:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Check backend module syntax
+        run: |
+          node --check backend/src/Application/Services/PhotobookAdministrationService.js
+          node --check backend/src/Infrastructure/Repositories/PostgresPhotobookRepository.js
+          node --check backend/src/Presentation/Routes/photobookRoutes.js
+          node --check backend/src/main.js
+
+      - name: Test Photobook administration service
+        run: node --test backend/src/Application/Services/PhotobookAdministrationService.test.js
 
       - name: Check validation script syntax
         run: bash -n scripts/validate-photobook-phase1.sh
