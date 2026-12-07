@@ -47,6 +47,33 @@ try {
     const result = await pool.query('SELECT format($1::text, $2::text) AS statement', [template, appUser]);
     await pool.query(result.rows[0].statement);
   }
+
+  // Photobook is deliberately optional until its migration is approved and
+  // added to schemaFiles. If present, undo the broad grants above for its
+  // tables and expose only its four stored procedures to the runtime role.
+  const photobookInstalled = await pool.query(
+    "SELECT to_regclass('public.photobook_session') IS NOT NULL AS installed",
+  );
+  if (photobookInstalled.rows[0].installed) {
+    const photobookGrantStatements = [
+      'REVOKE ALL ON public.photobook_session, public.photobook_access, public.photobook_photo, public.photobook_audit_log FROM %I',
+      'REVOKE EXECUTE ON FUNCTION public.usp_photobook_session(varchar, uuid, uuid, varchar, text, date, varchar, varchar, varchar, boolean, boolean) FROM PUBLIC, %I',
+      'REVOKE EXECUTE ON FUNCTION public.usp_photobook_access(varchar, uuid, uuid, varchar, varchar, varchar, timestamptz, integer, integer, integer) FROM PUBLIC, %I',
+      'REVOKE EXECUTE ON FUNCTION public.usp_photobook_photo(varchar, uuid, uuid, varchar, varchar, varchar, varchar, bigint, integer, integer, integer) FROM PUBLIC, %I',
+      'REVOKE EXECUTE ON FUNCTION public.usp_photobook_gallery(varchar, uuid, uuid, integer, uuid) FROM PUBLIC, %I',
+      'GRANT EXECUTE ON FUNCTION public.usp_photobook_session(varchar, uuid, uuid, varchar, text, date, varchar, varchar, varchar, boolean, boolean) TO %I',
+      'GRANT EXECUTE ON FUNCTION public.usp_photobook_access(varchar, uuid, uuid, varchar, varchar, varchar, timestamptz, integer, integer, integer) TO %I',
+      'GRANT EXECUTE ON FUNCTION public.usp_photobook_photo(varchar, uuid, uuid, varchar, varchar, varchar, varchar, bigint, integer, integer, integer) TO %I',
+      'GRANT EXECUTE ON FUNCTION public.usp_photobook_gallery(varchar, uuid, uuid, integer, uuid) TO %I',
+    ];
+    for (const template of photobookGrantStatements) {
+      const result = await pool.query(
+        'SELECT format($1::text, $2::text) AS statement',
+        [template, appUser],
+      );
+      await pool.query(result.rows[0].statement);
+    }
+  }
   console.log(JSON.stringify({ level: 'info', event: 'postgres_schema_applied', applicationRole: appUser }));
 } finally {
   await pool.end();
