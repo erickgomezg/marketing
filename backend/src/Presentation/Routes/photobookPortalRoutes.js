@@ -11,7 +11,7 @@ export function createPhotobookPortalRoutes({ service, tokenService }) {
       const result = await service.login(request.body?.username, request.body?.password);
       response.set('Cache-Control', 'no-store');
       response.cookie(COOKIE_NAME, result.token, {
-        httpOnly: true, secure: request.secure, sameSite: 'strict',
+        httpOnly: true, secure: true, sameSite: 'strict',
         path: '/api/photobook/public', maxAge: result.expiresIn * 1000,
       });
       return response.json({ authenticated: true, expiresIn: result.expiresIn });
