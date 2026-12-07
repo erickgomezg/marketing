@@ -17,7 +17,8 @@ function sniffImage(buffer) {
 
 function safeFilename(value, contentType) {
   const fallback = contentType === 'image/jpeg' ? 'photo.jpg' : contentType === 'image/png' ? 'photo.png' : 'photo.webp';
-  const name = basename(String(value || fallback).replace(/\\\\/g, '/')).replace(/[\u0000-\u001f\u007f]/g, '').trim();
+  const normalized = String(value || fallback).split(String.fromCharCode(92)).join('/');
+  const name = basename(normalized).replace(/[\u0000-\u001f\u007f]/g, '').trim();
   return (name || fallback).slice(0, 255);
 }
 
