@@ -58,12 +58,12 @@ try {
     const photobookGrantStatements = [
       'REVOKE ALL ON public.photobook_session, public.photobook_access, public.photobook_photo, public.photobook_audit_log FROM %I',
       'REVOKE EXECUTE ON FUNCTION public.usp_photobook_session(varchar, uuid, uuid, varchar, text, date, varchar, varchar, varchar, boolean, boolean) FROM PUBLIC, %I',
-      'REVOKE EXECUTE ON FUNCTION public.usp_photobook_access(varchar, uuid, uuid, varchar, varchar, varchar, timestamptz, integer, integer, integer) FROM PUBLIC, %I',
-      'REVOKE EXECUTE ON FUNCTION public.usp_photobook_photo(varchar, uuid, uuid, varchar, varchar, varchar, varchar, bigint, integer, integer, integer) FROM PUBLIC, %I',
+      'REVOKE EXECUTE ON FUNCTION public.usp_photobook_access(varchar, uuid, uuid, uuid, varchar, varchar, timestamptz, integer, integer, integer) FROM PUBLIC, %I',
+      'REVOKE EXECUTE ON FUNCTION public.usp_photobook_photo(varchar, uuid, uuid, uuid, varchar, varchar, varchar, bigint, integer, integer, integer) FROM PUBLIC, %I',
       'REVOKE EXECUTE ON FUNCTION public.usp_photobook_gallery(varchar, uuid, uuid, integer, uuid) FROM PUBLIC, %I',
       'GRANT EXECUTE ON FUNCTION public.usp_photobook_session(varchar, uuid, uuid, varchar, text, date, varchar, varchar, varchar, boolean, boolean) TO %I',
-      'GRANT EXECUTE ON FUNCTION public.usp_photobook_access(varchar, uuid, uuid, varchar, varchar, varchar, timestamptz, integer, integer, integer) TO %I',
-      'GRANT EXECUTE ON FUNCTION public.usp_photobook_photo(varchar, uuid, uuid, varchar, varchar, varchar, varchar, bigint, integer, integer, integer) TO %I',
+      'GRANT EXECUTE ON FUNCTION public.usp_photobook_access(varchar, uuid, uuid, uuid, varchar, varchar, timestamptz, integer, integer, integer) TO %I',
+      'GRANT EXECUTE ON FUNCTION public.usp_photobook_photo(varchar, uuid, uuid, uuid, varchar, varchar, varchar, bigint, integer, integer, integer) TO %I',
       'GRANT EXECUTE ON FUNCTION public.usp_photobook_gallery(varchar, uuid, uuid, integer, uuid) TO %I',
     ];
     for (const template of photobookGrantStatements) {
