@@ -1,0 +1,26 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { PhotobookPortalTokenService } from './PhotobookPortalTokenService.js';
+
+const accessId = 'f4c6ac52-8d4a-4b40-a621-52ac4eb2d6ad';
+const sessionId = '1b3f0c89-4e8d-4d41-9a54-cd25b7c6b5ad';
+
+test('portal token validates signature, issuer, audience and claims', () => {
+  process.env.AUTH_JWT_SECRET = 'test-secret-with-more-than-thirty-two-characters';
+  const service = new PhotobookPortalTokenService();
+  const token = service.issue({ accessId, sessionId, version: 2 });
+  assert.deepEqual(service.verify(token), { accessId, sessionId, version: 2 });
+  const tampered = `${token.slice(0, -1)}x`;
+  assert.equal(service.verify(tampered), null);
+});
+
+test('portal token refuses to issue when the signing secret is unavailable', () => {
+  const original = process.env.AUTH_JWT_SECRET;
+  delete process.env.AUTH_JWT_SECRET;
+  try {
+    const service = new PhotobookPortalTokenService();
+    assert.throws(() => service.issue({ accessId, sessionId, version: 1 }), { status: 503 });
+  } finally {
+    if (original !== undefined) process.env.AUTH_JWT_SECRET = original;
+  }
+});
