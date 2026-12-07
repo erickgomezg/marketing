@@ -43,8 +43,10 @@ export class PhotobookPortalTokenService {
       const header = JSON.parse(Buffer.from(parts[0], 'base64url').toString('utf8'));
       const claims = JSON.parse(Buffer.from(parts[1], 'base64url').toString('utf8'));
       if (header.alg !== 'HS256' || claims.iss !== ISSUER || claims.aud !== AUDIENCE ||
+          !Number.isFinite(claims.iat) || claims.iat > Date.now() / 1000 + 30 ||
           !Number.isFinite(claims.exp) || claims.exp <= Date.now() / 1000 ||
-          !Number.isInteger(claims.ver) || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(claims.sub || '') ||
+          claims.exp <= claims.iat || claims.exp - claims.iat > 3600 ||
+          !Number.isInteger(claims.ver) || claims.ver < 1 || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(claims.sub || '') ||
           !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(claims.sid || '')) return null;
       return { accessId: claims.sub, sessionId: claims.sid, version: claims.ver };
     } catch { return null; }
