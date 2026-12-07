@@ -12,6 +12,7 @@ const AiPage = lazy(() => import('../modules/ai/AiPage.jsx'));
 const WhatsAppPage = lazy(() => import('../modules/whatsapp/WhatsAppPage.jsx'));
 const ConnectionsPage = lazy(() => import('../modules/connections/ConnectionsPage.jsx'));
 const UsersPage = lazy(() => import('../modules/users/UsersPage.jsx'));
+const PhotobookPage = lazy(() => import('../modules/photobook/PhotobookPage.jsx'));
 const SettingsPage = lazy(() => import('../modules/settings/SettingsPage.jsx'));
 
 function Login({ onLogin, notice = '' }) {
@@ -73,6 +74,7 @@ export default function App() {
           <Route path="/whatsapp" element={<WhatsAppPage />} />
           <Route path="/connections" element={<ConnectionsPage />} />
           <Route path="/users" element={<UsersPage />} />
+          <Route path="/photobook" element={<PhotobookPage />} />
           <Route path="/settings" element={<SettingsPage />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
