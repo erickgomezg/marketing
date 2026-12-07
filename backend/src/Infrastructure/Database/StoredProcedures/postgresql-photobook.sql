@@ -11,13 +11,13 @@ BEGIN;
 
 -- Rol aislado para ser propietario de los objetos Photobook.
 -- El usuario runtime nunca debe ser miembro de este rol.
-DO $
+DO $pb$
 BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'photobook_owner') THEN
     CREATE ROLE photobook_owner NOLOGIN NOINHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION;
   END IF;
 END;
-$;
+$pb$;
 ALTER ROLE photobook_owner NOLOGIN NOINHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION;
 GRANT USAGE ON SCHEMA public TO photobook_owner;
 GRANT CREATE ON SCHEMA public TO photobook_owner;
