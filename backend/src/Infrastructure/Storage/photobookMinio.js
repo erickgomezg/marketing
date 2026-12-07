@@ -49,7 +49,7 @@ export class PhotobookMinioStorage {
     if (!value) throw Object.assign(new Error('Photobook public media URL is not configured'), { status: 503, code: 'PHOTOBOOK_STORAGE_NOT_CONFIGURED' });
     let url;
     try { url = new URL(value); } catch { throw Object.assign(new Error('Invalid Photobook public media URL'), { status: 503, code: 'PHOTOBOOK_STORAGE_NOT_CONFIGURED' }); }
-    if (!['http:', 'https:'].includes(url.protocol) || url.pathname !== '/' || url.search || url.hash) {
+    if (url.protocol !== 'https:' || url.pathname !== '/' || url.search || url.hash) {
       throw Object.assign(new Error('Invalid Photobook public media URL'), { status: 503, code: 'PHOTOBOOK_STORAGE_NOT_CONFIGURED' });
     }
     return url.origin;
