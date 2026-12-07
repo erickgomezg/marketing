@@ -1,104 +1,132 @@
-# Photobook — Arquitectura inicial
+# Photobook — Arquitectura
 
-**Estado:** propuesta de Fase 1; no desplegada ni aplicada a ninguna base de datos.  
-**Rama de trabajo:** `dev`.  
+**Estado:** diseño revisado; pendiente de validación aislada.  
+**Rama:** `dev`.  
 **Fecha:** 2026-12-07.
 
-## 1. Objetivo y alcance
+## 1. Objetivo y alcance confirmado
 
-Photobook será un módulo integrado en AI Marketing Manager para administrar sesiones fotográficas, clientes, fotografías y credenciales de acceso a galerías privadas.
+Photobook es un módulo integrado en AI Marketing Manager para administrar sesiones fotográficas y galerías privadas.
 
-En esta etapa el uso administrativo queda limitado al rol existente `Administrador`. El rol `Viewer` no podrá crear sesiones, administrar clientes, cargar fotografías ni administrar credenciales. No se agrega un rol nuevo.
-
-La primera fase define arquitectura, persistencia, seguridad y almacenamiento. No incluye todavía endpoints, pantallas, carga real de archivos, generación de credenciales ni cambios operativos de MinIO.
+- Sólo el rol existente `Administrador` administra sesiones, credenciales y fotografías.
+- `Viewer` no tiene permisos de administración ni carga.
+- No existen entidades de grupos ni clientes en este alcance.
+- Cada sesión tiene exactamente un usuario y una contraseña compartidos con el cliente o destinatarios de esa sesión.
+- Las credenciales se generan automáticamente al crear la sesión.
+- La contraseña se muestra una sola vez al administrador que crea la sesión. Sólo se conserva su hash Argon2id.
+- Un administrador puede regenerar la contraseña; la anterior deja de ser válida.
+- El acceso externo es de lectura y queda limitado a una única sesión.
 
 ## 2. Contexto técnico verificado en `dev`
 
-- Backend Node.js + Express, módulos ES.
-- PostgreSQL 17 mediante `pg`; conexión central en `Infrastructure/Database/Connection/postgres.js`.
-- `executeFunction(name, values)` invoca funciones PostgreSQL `usp_*`.
+- Backend Node.js + Express con módulos ES.
+- PostgreSQL 17 mediante `pg`.
+- Conexión central: `Infrastructure/Database/Connection/postgres.js`.
+- `executeFunction(name, values)` ejecuta funciones `usp_*` y devuelve el primer campo de cada fila como `recordset`.
 - Inicializador: `Infrastructure/Database/initialize.js`.
-- Almacenamiento MinIO: `Infrastructure/Storage/minio.js`; el adaptador actual sólo comprueba que el bucket configurado exista.
-- Bucket actual por defecto: `ai-marketing-manager`.
-- Roles existentes: `Administrador` y `Viewer`, definidos en `public.app_user`.
-- El inicializador aplica explícitamente tres scripts: fase 2, integración Meta y WhatsApp.
+- El inicializador carga tres scripts existentes y concede DML sobre todas las tablas públicas y EXECUTE sobre todas las funciones al usuario de aplicación configurado.
+- La conexión de PostgreSQL usa por defecto `PGUSER || POSTGRES_USER || 'app_user'`; la auditoría previa observó que el rol `app_user` era superusuario. Debe verificarse qué usuario usa realmente el backend en cada entorno. No se debe activar Photobook mientras el runtime pueda conectarse como superusuario.
+- MinIO actual: `Infrastructure/Storage/minio.js`; sólo comprueba que exista el bucket configurado.
+- Bucket por defecto: `ai-marketing-manager`.
+- Roles existentes: `Administrador` y `Viewer`.
 
-No se ha encontrado una implementación previa de Photobook en el repositorio revisado.
+## 3. Arquitectura Clean
 
-## 3. Arquitectura lógica
+1. **Domain:** invariantes de sesión, acceso y fotografía.
+2. **Application:** crear sesión con credenciales, listar/editar/archivar sesiones, regenerar/revocar credenciales, cargar/eliminar fotos y consultar galería.
+3. **Infrastructure:** repositorios PostgreSQL que invocan únicamente funciones `usp_photobook_*`; proveedor Argon2id; emisor/verificador de token del portal; adaptador MinIO.
+4. **Presentation:** controladores/rutas Express, validación HTTP, JWT de portal y middleware administrativo JWT + RBAC.
 
-Se mantiene Clean Architecture y el sentido de dependencias hacia el núcleo:
+Las rutas, controladores y casos de uso no ejecutan SQL ni acceden al pool. La persistencia se realiza mediante funciones PostgreSQL con parámetro inicial `p_accion`.
 
-1. **Domain:** entidades y reglas invariantes de sesión, cliente, acceso y fotografía.
-2. **Application:** casos de uso (administrar sesiones/clientes, emitir/revocar credenciales, registrar/eliminar fotos y consultar galería).
-3. **Infrastructure:** repositorios que encapsulan `executeFunction`, adaptador MinIO y servicios de hash/URLs firmadas.
-4. **Presentation:** rutas/controladores Express, validación HTTP y middleware JWT/RBAC.
+## 4. Ciclo de vida de credenciales
 
-Presentation no debe importar el pool ni ejecutar SQL. Los repositorios llaman exclusivamente a funciones PostgreSQL `usp_photobook_*`; cada función recibe `p_accion` como primer parámetro.
+### Creación
 
-No se deben introducir consultas SQL de negocio en rutas, controladores, casos de uso ni servicios.
+1. El caso de uso valida la solicitud y confirma que el actor autenticado es Administrador.
+2. Backend genera un username aleatorio no predecible y una contraseña criptográficamente aleatoria.
+3. Backend calcula el hash Argon2id; la contraseña en claro nunca llega a PostgreSQL.
+4. Una operación de base de datos crea la sesión y su único registro de acceso de forma atómica.
+5. La respuesta administrativa devuelve la contraseña en claro una sola vez. No se registra en logs, auditoría ni almacenamiento persistente.
 
-## 4. Modelo funcional
+Si falla la transacción, no se entrega ninguna credencial. Si la respuesta se pierde después del commit, el administrador debe regenerar la contraseña; no existe recuperación de la contraseña anterior.
 
-- Una sesión puede estar asociada a uno o varios clientes.
-- Un cliente puede tener acceso a varias sesiones.
-- Cada relación cliente-sesión tiene una credencial y su propio vencimiento/revocación.
-- Las fotografías pertenecen a una sesión.
-- El acceso público se limita a las sesiones explícitamente asociadas al acceso autenticado.
-- No se utiliza el identificador secuencial como secreto ni como autorización.
+### Regeneración
 
-## 5. Seguridad administrativa
+- El username permanece estable; se genera una nueva contraseña aleatoria.
+- Se reemplaza el hash, se incrementa `credential_version` y se limpian bloqueos de autenticación.
+- Los tokens emitidos con una versión anterior quedan invalidados en la siguiente comprobación de galería.
+- La contraseña nueva se muestra una sola vez.
 
-- Toda operación administrativa exige JWT válido y usuario activo.
-- El middleware debe exigir el rol exacto `Administrador`.
-- La función PostgreSQL vuelve a comprobar que el actor exista, esté activo y tenga rol `Administrador`; el middleware no es la única barrera.
-- No se concede ninguna capacidad de administración Photobook a `Viewer`.
-- Las contraseñas de clientes se almacenan como hash Argon2id calculado en backend. Nunca se guarda ni registra la contraseña en claro.
-- Las credenciales emitidas deben ser aleatorias, de alta entropía, mostrarse una sola vez y almacenarse como hash; su revocación debe invalidar accesos futuros.
-- Las respuestas de errores públicos no deben revelar si un cliente, sesión o credencial existe.
-- Aplicar rate limiting al login público y límites de tamaño/tipo de archivo al upload.
-- Registrar eventos administrativos relevantes sin incluir contraseñas, tokens ni URLs firmadas.
+### Autenticación pública
 
-## 6. Seguridad del almacenamiento
+1. El cliente envía username y contraseña por HTTPS.
+2. Backend obtiene el hash mediante una función interna, comprueba Argon2id y valida estado, expiración y bloqueo.
+3. Fallos incrementan un contador atómico; al superar el umbral se aplica bloqueo temporal.
+4. Éxito limpia el contador y emite un JWT de portal de corta duración con claims mínimos: `sub=access_id`, `sid=session_id`, `ver=credential_version`, `iat`, `exp`, `iss` y `aud`.
+5. Cada operación de galería valida firma, emisor, audiencia, expiración y versión/estado de credencial en PostgreSQL.
 
-- Objetos Photobook privados; no hacer público el bucket compartido.
-- La clave del objeto se genera en backend y no deriva del nombre original ni de IDs predecibles.
-- No enviar credenciales permanentes de MinIO al navegador.
-- La descarga/visualización requiere validar la credencial de cliente y su relación vigente con la sesión.
-- El backend puede emitir URL prefirmada de corta duración después de autorizar cada recurso; alternativamente puede transmitir el objeto. La elección se implementará y probará en una fase posterior.
-- Validar MIME real, extensión permitida, tamaño, nombre normalizado y límites por sesión.
-- Eliminar metadatos EXIF sensibles cuando el flujo de procesamiento lo requiera y se haya definido una política explícita.
-- No cambiar ahora el bucket ni las credenciales MinIO existentes.
+El `access_id` y el `session_id` nunca son secretos ni autorizan por sí solos. El hash no se expone en endpoints públicos. Las respuestas de login no revelan si el username existe.
 
-## 7. Persistencia y privilegios — riesgo identificado
+## 5. Modelo funcional
 
-El inicializador actual concede al usuario runtime `SELECT, INSERT, UPDATE, DELETE` sobre todas las tablas de `public` y `EXECUTE` sobre todas las funciones. Por tanto, revocar privilegios de tabla dentro del script Photobook no sería suficiente: el inicializador volvería a concederlos después.
+- Una sesión tiene exactamente un acceso (`photobook_access.session_id UNIQUE`).
+- Un acceso tiene un username único, hash Argon2id, versión de credencial, control de intentos, vencimiento y revocación.
+- Una sesión contiene muchas fotografías.
+- Un acceso autenticado sólo puede consultar fotografías de la sesión asociada.
+- No se implementa CRUD de clientes ni grupos.
 
-**Bloqueo de seguridad antes de activar Photobook:** modificar y probar el mecanismo de grants para que el rol runtime sólo tenga los privilegios estrictamente necesarios y ejecute las funciones Photobook autorizadas. Esta modificación debe analizar el impacto sobre Auth, Meta, WhatsApp y los demás módulos; no se incluye en esta propuesta inicial.
+## 6. Seguridad administrativa y de base de datos
 
-El script SQL propuesto no se agrega todavía a la lista `schemaFiles` del inicializador y no debe ejecutarse manualmente.
+- Todas las rutas administrativas exigen JWT de usuario activo y rol exacto `Administrador`.
+- Las funciones administrativas repiten la validación del actor en base de datos.
+- El rol `Viewer` no recibe autorización de administración Photobook.
+- Funciones `SECURITY DEFINER`: owner dedicado no-login, `search_path` fijo, revocación a PUBLIC y EXECUTE explícito sólo al runtime requerido.
+- El runtime no debe ser superusuario ni propietario de las tablas/funciones.
+- El inicializador actual concede DML global y EXECUTE global. Debe corregirse con una auditoría transversal de Auth, Meta y WhatsApp; no se cambiarán grants globales de forma aislada.
+- La conexión por defecto del backend usa `app_user`, y la auditoría anterior lo identificó como superusuario. Confirmar configuración efectiva sin mostrar secretos y migrar runtime a un rol no privilegiado antes de habilitar el módulo.
+- Rate limit en gateway/API y bloqueo atómico en DB; mensajes de login genéricos.
+- Auditoría sin contraseñas, hashes, tokens ni URLs firmadas.
 
-## 8. Integración MinIO
+## 7. MinIO
 
-El adaptador actual sólo ofrece health check. En una fase posterior se extenderá mediante una interfaz de almacenamiento con operaciones acotadas (put, get/stream, remove y presignedGet) sin filtrar el cliente MinIO hacia Application o Presentation.
+- Objetos privados; no hacer público el bucket compartido.
+- La clave de objeto se genera en backend con aleatoriedad criptográfica y no contiene el nombre original ni IDs secuenciales.
+- No entregar credenciales MinIO al navegador.
+- Ampliar el adapter mediante interfaz acotada: put, get/stream, remove y presignedGet.
+- Autorizar antes de emitir URL prefirmada de vida corta.
+- Validar MIME real, extensión, tamaño y límites por sesión.
+- Verificar la política actual del bucket y el impacto sobre otros módulos antes de reutilizarlo para fotografías.
+- No cambiar bucket, políticas o secretos existentes en esta fase.
 
-Se reutiliza inicialmente la infraestructura MinIO existente, sin crear otro contenedor ni otro stack. El uso del bucket actual para Photobook queda condicionado a definir una política privada y revisar el impacto sobre objetos de otros módulos. No se presupone que el bucket actual tenga una política pública o privada concreta; debe verificarse en el entorno.
+## 8. Persistencia y contrato de funciones
 
-## 9. Fases
+Funciones previstas, agrupadas por entidad y con `p_accion`:
 
-1. **Diseño:** arquitectura, modelo, SQL propuesto, privilegios y plan de migración.
-2. **Administración:** sesiones, grupos/clientes y casos de uso exclusivos de Administrador.
-3. **Fotografías:** upload seguro a MinIO y metadatos.
-4. **Credenciales:** emisión, hash, vencimiento y revocación.
-5. **Portal público:** autenticación de cliente y autorización por sesión.
-6. **Galería:** visualización, orden y descargas.
-7. **Validación:** pruebas de RBAC, aislamiento entre clientes, expiración, abuso, tipos/tamaños, rendimiento y regresión.
+- `usp_photobook_session`: create (crea sesión + acceso en una transacción), list, get, update, archive.
+- `usp_photobook_access`: list, regenerate, revoke, authenticate_lookup, login_failure, login_success.
+- `usp_photobook_photo`: create, list, delete.
+- `usp_photobook_gallery`: list y photo; requiere contexto autenticado (access_id, session_id y credential_version) y vuelve a validar acceso vigente.
 
-## 10. Criterios para cerrar Fase 1
+El borrador SQL aún no es contrato de producción. Antes de integrarlo debe validarse la firma exacta de cada función contra repositorios y la política de grants. La función de creación atómica evita sesiones huérfanas sin credenciales.
 
-- Arquitectura y modelo revisados.
-- SQL propuesto revisado contra el esquema real.
-- Estrategia de privilegios compatible con el inicializador.
-- Diseño MinIO privado documentado.
-- Plan de migración aditivo y rollback documentados.
-- Ninguna migración aplicada ni cambio de infraestructura ejecutado en producción.
+## 9. Fases actualizadas
+
+1. **Diseño y seguridad:** arquitectura, modelo, funciones, grants, migración y rollback.
+2. **Administración de sesiones:** CRUD administrativo y generación automática de credenciales.
+3. **Fotografías:** carga segura a MinIO y metadatos.
+4. **Acceso público:** login, bloqueo, JWT de portal, regeneración y revocación.
+5. **Galería:** visualización, orden y descargas.
+6. **Validación:** RBAC, aislamiento, expiración, revocación, abuso, tipos/tamaños, rendimiento y regresión.
+
+## 10. Bloqueos antes de activar
+
+- Confirmar qué usuario DB usa el backend en local y producción; eliminar el uso runtime de superusuario.
+- Diseñar y probar grants mínimos sin regresiones en módulos existentes.
+- Probar el SQL en PostgreSQL aislado.
+- Definir límites de tamaño, formatos permitidos, política de originales/miniaturas y retención.
+- Confirmar que el bucket MinIO se mantiene privado y que la política no afecta otros módulos.
+
+## 11. Estado operativo
+
+Este diseño y el SQL asociado son documentación/propuesta. No se han ejecutado en PostgreSQL, no están agregados a `initialize.js`, no existen endpoints ni pantallas Photobook y no se han realizado cambios de MinIO. No desplegar en producción.
