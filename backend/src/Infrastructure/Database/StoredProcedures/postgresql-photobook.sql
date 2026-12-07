@@ -100,7 +100,7 @@ CREATE OR REPLACE FUNCTION public.usp_photobook_session(
   p_clear_description boolean DEFAULT false,
   p_clear_event_date boolean DEFAULT false
 ) RETURNS SETOF jsonb
-LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp
 AS $$
 DECLARE
   r public.photobook_session%ROWTYPE;
@@ -194,7 +194,7 @@ CREATE OR REPLACE FUNCTION public.usp_photobook_access(
   p_lock_seconds integer DEFAULT 900,
   p_max_attempts integer DEFAULT 5
 ) RETURNS SETOF jsonb
-LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp
 AS $$
 DECLARE
   r public.photobook_access%ROWTYPE;
@@ -288,7 +288,7 @@ CREATE OR REPLACE FUNCTION public.usp_photobook_photo(
   p_height integer DEFAULT NULL,
   p_sort_order integer DEFAULT 0
 ) RETURNS SETOF jsonb
-LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp
 AS $$
 DECLARE r public.photobook_photo%ROWTYPE;
 BEGIN
@@ -336,7 +336,7 @@ CREATE OR REPLACE FUNCTION public.usp_photobook_gallery(
   p_credential_version integer DEFAULT NULL,
   p_photo_id uuid DEFAULT NULL
 ) RETURNS SETOF jsonb
-LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp
 AS $$
 DECLARE v_valid boolean;
 BEGIN
