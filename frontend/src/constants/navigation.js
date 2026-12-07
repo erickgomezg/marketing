@@ -1,5 +1,5 @@
 import {
-  LayoutDashboard, GitCompareArrows, FileBarChart2, Sparkles, MessageCircle, Share2, UsersRound, Settings2,
+  LayoutDashboard, GitCompareArrows, FileBarChart2, Sparkles, MessageCircle, Share2, UsersRound, Settings2, BookImage,
   Facebook, Instagram, Music2,
 } from 'lucide-react';
 
@@ -13,12 +13,13 @@ export const primaryNavigation = [
   { label: 'Inteligencia Artificial', to: '/ai', icon: Sparkles },
   { label: 'WhatsApp', to: '/whatsapp', icon: MessageCircle },
   { label: 'Conexiones', to: '/connections', icon: Share2 },
+  { label: 'Photobook', to: '/photobook', icon: BookImage },
   { label: 'Usuarios', to: '/users', icon: UsersRound },
   { label: 'Ajustes', to: '/settings', icon: Settings2 },
 ];
 
 export const pageNames = {
   '/': 'Dashboard', '/comparison': 'Comparación de canales', '/reports': 'Reportes', '/ai': 'Inteligencia Artificial',
-  '/whatsapp': 'WhatsApp', '/connections': 'Conexiones', '/users': 'Usuarios', '/settings': 'Ajustes',
+  '/whatsapp': 'WhatsApp', '/connections': 'Conexiones', '/photobook': 'Photobook', '/users': 'Usuarios', '/settings': 'Ajustes',
   '/channels/facebook': 'Facebook', '/channels/instagram': 'Instagram', '/channels/tiktok': 'TikTok',
 };
