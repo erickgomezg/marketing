@@ -120,18 +120,6 @@ FROM public.usp_photobook_gallery('list', :'found_access_id', :'session_id', 1, 
 SELECT 1 / CASE WHEN count(*) = 1 THEN 1 ELSE 0 END AS gallery_photo_assertion
 FROM public.usp_photobook_gallery('photo', :'found_access_id', :'session_id', 1, :'photo_id');
 
-SELECT count(*) AS exposed_hash_count
-FROM public.usp_photobook_access(
-  'list', '11111111-1111-4111-8111-111111111111', NULL, :'session_id',
-  NULL, NULL, NULL, NULL, 900, 5
-) AS f(result)
-WHERE result ? 'password_hash'
-\gset
-\if :exposed_hash_count != 0
-  \echo 'ERROR: access list exposed password_hash'
-  \quit 1
-\endif
-
 SELECT * FROM public.usp_photobook_access(
   'login_success', NULL, :'found_access_id', NULL, NULL, NULL, NULL, NULL, 900, 5
 );
@@ -146,6 +134,21 @@ FROM public.usp_photobook_photo(
 ) AS f(result);
 
 RESET ROLE;
+
+DO $assert_hash_redaction$
+DECLARE v_count integer;
+BEGIN
+  SELECT count(*) INTO v_count
+  FROM public.usp_photobook_access(
+    'list', '11111111-1111-4111-8111-111111111111', NULL, NULL,
+    NULL, NULL, NULL, NULL, 900, 5
+  ) AS f(result)
+  WHERE result ? 'password_hash';
+  IF v_count <> 0 THEN
+    RAISE EXCEPTION 'Photobook access list exposed password_hash';
+  END IF;
+END;
+$assert_hash_redaction$;
 
 SELECT 1 / CASE WHEN count(*) >= 6 THEN 1 ELSE 0 END AS audit_trail_assertion
 FROM public.photobook_audit_log
