@@ -120,12 +120,17 @@ FROM public.usp_photobook_gallery('list', :'found_access_id', :'session_id', 1, 
 SELECT 1 / CASE WHEN count(*) = 1 THEN 1 ELSE 0 END AS gallery_photo_assertion
 FROM public.usp_photobook_gallery('photo', :'found_access_id', :'session_id', 1, :'photo_id');
 
-SELECT CASE WHEN count(*) = 0 THEN 1 ELSE 1 / 0 END AS access_hash_redaction_assertion
+SELECT count(*) AS exposed_hash_count
 FROM public.usp_photobook_access(
   'list', '11111111-1111-4111-8111-111111111111', NULL, :'session_id',
   NULL, NULL, NULL, NULL, 900, 5
 ) AS f(result)
-WHERE result ? 'password_hash';
+WHERE result ? 'password_hash'
+\gset
+\if :exposed_hash_count != 0
+  \echo 'ERROR: access list exposed password_hash'
+  \quit 1
+\endif
 
 SELECT * FROM public.usp_photobook_access(
   'login_success', NULL, :'found_access_id', NULL, NULL, NULL, NULL, NULL, 900, 5
