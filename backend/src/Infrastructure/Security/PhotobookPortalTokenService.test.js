@@ -10,7 +10,9 @@ test('portal token validates signature, issuer, audience and claims', () => {
   const service = new PhotobookPortalTokenService();
   const token = service.issue({ accessId, sessionId, version: 2 });
   assert.deepEqual(service.verify(token), { accessId, sessionId, version: 2 });
-  const tampered = `${token.slice(0, -1)}x`;
+  const [header, payload, signature] = token.split('.');
+  const changedSignature = `${signature[0] === 'A' ? 'B' : 'A'}${signature.slice(1)}`;
+  const tampered = `${header}.${payload}.${changedSignature}`;
   assert.equal(service.verify(tampered), null);
 });
 
