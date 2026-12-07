@@ -69,7 +69,7 @@ SELECT
 --   administrativos=false.
 -- * Tablas: propietario=photobook_owner; todos los runtime_* = false.
 -- * Funciones: propietario=photobook_owner; security_definer=true;
---   configuracion contiene search_path=pg_catalog, public;
+--   configuracion contiene search_path=pg_catalog, pg_temp;
 --   runtime_execute=true; public_execute=false.
 -- * runtime_is_owner_member=false; runtime_can_create_public=false.
 
@@ -109,7 +109,7 @@ BEGIN
     AND p.proname IN ('usp_photobook_session','usp_photobook_access','usp_photobook_photo','usp_photobook_gallery')
     AND pg_get_userbyid(p.proowner) = 'photobook_owner'
     AND p.prosecdef
-    AND 'search_path=pg_catalog, public' = ANY(coalesce(p.proconfig, ARRAY[]::text[]))
+    AND 'search_path=pg_catalog, pg_temp' = ANY(coalesce(p.proconfig, ARRAY[]::text[]))
     AND has_function_privilege('ai_marketing_app', p.oid, 'EXECUTE')
     AND NOT EXISTS (
       SELECT 1
