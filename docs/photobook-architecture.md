@@ -1,6 +1,6 @@
 # Photobook — Arquitectura
 
-**Estado:** implementación de Fase 1 preparada en `dev`; pendiente de ejecución y validación en PostgreSQL aislado.  
+**Estado:** Fase 1 validada en PostgreSQL aislado; Fase 2 de administración implementada en `dev`, pendiente de validación CI y activación controlada de la migración en producción.  
 **Rama:** `dev`.  
 **Fecha:** 2026-12-07.
 
@@ -134,4 +134,9 @@ El SQL está preparado como migración de Fase 1, pero no es contrato de producc
 
 ## 11. Estado operativo
 
-Este diseño y el SQL asociado son documentación/propuesta. No se han ejecutado en PostgreSQL, no están agregados a `initialize.js`, no existen endpoints ni pantallas Photobook y no se han realizado cambios de MinIO. No desplegar en producción.
+- Fase 1: migración y grants superaron la validación aislada en PostgreSQL 17. El SQL continúa excluido de `schemaFiles` y no se ha aplicado a la base de datos real.
+- Fase 2: `dev` contiene el repositorio `PostgresPhotobookRepository`, `PhotobookAdministrationService`, rutas administrativas protegidas por JWT + `Administrador` y pantalla de gestión de sesiones.
+- La administración permite crear, listar, editar, activar/desactivar, archivar sesiones y regenerar credenciales. La contraseña se genera aleatoriamente, se almacena sólo como hash Argon2id y se devuelve una sola vez.
+- El workflow de GitHub Actions valida sintaxis, pruebas unitarias del servicio y migración/grants en PostgreSQL aislado.
+- No se han aplicado migraciones a PostgreSQL real ni se han aprovisionado bucket/service account MinIO. No se debe habilitar el uso operativo hasta aprobar y ejecutar esos pasos de forma controlada.
+- Fases 3 a 6 siguen pendientes.
