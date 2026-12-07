@@ -1,6 +1,6 @@
 export class PhotobookPortalService {
-  constructor({ repository, passwordHasher, tokenService, photoService }) {
-    Object.assign(this, { repository, passwordHasher, tokenService, photoService });
+  constructor({ repository, passwordHasher, tokenService, storage }) {
+    Object.assign(this, { repository, passwordHasher, tokenService, storage });
   }
 
   async login(username, password) {
@@ -28,7 +28,7 @@ export class PhotobookPortalService {
       contentType: photo.content_type,
       sizeBytes: Number(photo.size_bytes),
       createdAt: photo.created_at,
-      url: await this.repository.photoUrl(photo.object_key),
+      url: await this.storage.presignedGet(photo.object_key, 300),
     })));
   }
 
