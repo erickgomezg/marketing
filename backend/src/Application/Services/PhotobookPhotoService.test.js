@@ -20,7 +20,7 @@ function harness({ createError } = {}) {
   return { service: new PhotobookPhotoService({ repository, storage }), calls };
 }
 
-const png = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10, 0]);
+const png = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82, 0, 0, 0, 1, 0, 0, 0, 1]);
 
 test('upload validates image signature and stores metadata without exposing object key', async () => {
   const { service, calls } = harness();
@@ -39,6 +39,16 @@ test('upload rejects a mismatched MIME type before writing to MinIO', async () =
   const { service, calls } = harness();
   await assert.rejects(service.uploadPhoto('admin-1', 'session-1', {
     buffer: png, contentType: 'image/jpeg', filename: 'recuerdo.jpg',
+  }), { code: 'INVALID_PHOTO_TYPE' });
+  assert.equal(calls.some(([name]) => name === 'putObject'), false);
+});
+
+
+test('upload rejects a truncated image signature', async () => {
+  const { service, calls } = harness();
+  await assert.rejects(service.uploadPhoto('admin-1', 'session-1', {
+    buffer: Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]),
+    contentType: 'image/png', filename: 'truncated.png',
   }), { code: 'INVALID_PHOTO_TYPE' });
   assert.equal(calls.some(([name]) => name === 'putObject'), false);
 });
