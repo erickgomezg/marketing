@@ -9,9 +9,14 @@ import { createAccessRoutes } from './Presentation/Routes/accessRoutes.js';
 import { createMetaIntegrationRoutes } from './Presentation/Routes/metaIntegrationRoutes.js';
 import { createWhatsAppIntegrationRoutes } from './Presentation/Routes/whatsappIntegrationRoutes.js';
 import { createPhotobookRoutes } from './Presentation/Routes/photobookRoutes.js';
+import { createPhotobookPortalRoutes } from './Presentation/Routes/photobookPortalRoutes.js';
 import { PostgresWhatsAppRepository } from './Infrastructure/Repositories/PostgresWhatsAppRepository.js';
 import { PostgresPhotobookRepository } from './Infrastructure/Repositories/PostgresPhotobookRepository.js';
 import { PhotobookAdministrationService } from './Application/Services/PhotobookAdministrationService.js';
+import { PhotobookPhotoService } from './Application/Services/PhotobookPhotoService.js';
+import { PhotobookPortalService } from './Application/Services/PhotobookPortalService.js';
+import { PhotobookMinioStorage } from './Infrastructure/Storage/photobookMinio.js';
+import { PhotobookPortalTokenService } from './Infrastructure/Security/PhotobookPortalTokenService.js';
 import { createAuthenticate, requireAdministrator } from './Presentation/Middlewares/authenticate.js';
 import { PostgresAuthRepository } from './Infrastructure/Repositories/PostgresAuthRepository.js';
 import { PostgresSessionRepository } from './Infrastructure/Repositories/PostgresSessionRepository.js';
@@ -52,6 +57,7 @@ app.use('/auth/invitation/accept', createRateLimiter({ windowMs: 15 * 60 * 1000,
 app.use('/integrations/meta/connect', createRateLimiter({ windowMs: 15 * 60 * 1000, max: 10 }));
 app.use('/photobook/sessions', createRateLimiter({ windowMs: 15 * 60 * 1000, max: 60 }));
 app.use('/photobook/sessions', createRateLimiter({ windowMs: 60 * 60 * 1000, max: 12 }));
+app.use('/photobook/public/login', createRateLimiter({ windowMs: 15 * 60 * 1000, max: 5 }));
 
 const authRepository = new PostgresAuthRepository();
 const tokenService = new AccessTokenService();
@@ -75,11 +81,33 @@ const metaConnectionService = new MetaConnectionService({
 });
 app.use('/integrations/meta', createMetaIntegrationRoutes({ service: metaConnectionService, authenticate }));
 app.use('/integrations/whatsapp', createWhatsAppIntegrationRoutes({ authenticate, requireAdministrator, repository: new PostgresWhatsAppRepository() }));
+const photobookRepository = new PostgresPhotobookRepository();
+const photobookStorage = new PhotobookMinioStorage();
 const photobookService = new PhotobookAdministrationService({
-  repository: new PostgresPhotobookRepository(),
+  repository: photobookRepository,
   passwordHasher,
 });
-app.use('/photobook', createPhotobookRoutes({ service: photobookService, authenticate, requireAdministrator }));
+const photobookPhotoService = new PhotobookPhotoService({
+  repository: photobookRepository,
+  storage: photobookStorage,
+});
+const photobookPortalTokenService = new PhotobookPortalTokenService();
+const photobookPortalService = new PhotobookPortalService({
+  repository: photobookRepository,
+  passwordHasher,
+  tokenService: photobookPortalTokenService,
+  storage: photobookStorage,
+});
+app.use('/photobook/public', createPhotobookPortalRoutes({
+  service: photobookPortalService,
+  tokenService: photobookPortalTokenService,
+}));
+app.use('/photobook', createPhotobookRoutes({
+  service: photobookService,
+  photoService: photobookPhotoService,
+  authenticate,
+  requireAdministrator,
+}));
 
 const port = Number(process.env.API_PORT || 3000);
 const adapters = { postgres: createPostgresAdapter(), redis: createRedisAdapter(), minio: createMinioAdapter() };
