@@ -23,7 +23,7 @@ function MetricCard({ title, value, detail, icon: Icon, progress, tone = 'primar
 
 function PhotobookStorageCard({ storage }) {
   const mounted = storage?.mounted === true;
-  const available = storage?.available === true;
+  const available = storage?.available === true && Number.isFinite(storage?.percent);
   const usage = storage?.percent;
   const tone = !mounted ? 'danger' : !available ? 'secondary' : usage >= 90 ? 'danger' : usage >= 80 ? 'warning' : 'success';
   const status = !mounted ? 'Disco no montado' : !available ? 'Métricas no disponibles' : usage >= 90 ? 'Espacio crítico' : usage >= 80 ? 'Espacio bajo' : 'Operativo';
