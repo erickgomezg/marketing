@@ -322,3 +322,5 @@ networks:
     internal: true
   monitoring:
     internal: true
+  docker_monitoring:
+    internal: true
