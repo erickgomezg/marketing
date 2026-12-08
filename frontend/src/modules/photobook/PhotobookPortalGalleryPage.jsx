@@ -23,10 +23,10 @@ export default function PhotobookPortalGalleryPage() {
 
   const closeViewer = useCallback(() => setActivePhotoIndex(null), []);
   const showPreviousPhoto = useCallback(() => {
-    setActivePhotoIndex((current) => current === null ? null : (current - 1 + photos.length) % photos.length);
+    setActivePhotoIndex((current) => current === null ? null : (current - 2 + photos.length) % photos.length);
   }, [photos.length]);
   const showNextPhoto = useCallback(() => {
-    setActivePhotoIndex((current) => current === null ? null : (current + 1) % photos.length);
+    setActivePhotoIndex((current) => current === null ? null : (current + 2) % photos.length);
   }, [photos.length]);
 
   useEffect(() => {
@@ -52,6 +52,9 @@ export default function PhotobookPortalGalleryPage() {
   };
 
   const activePhoto = activePhotoIndex === null ? null : photos[activePhotoIndex];
+  const spreadStart = activePhotoIndex === null ? 0 : Math.floor(activePhotoIndex / 2) * 2;
+  const leftPage = photos[spreadStart];
+  const rightPage = photos[spreadStart + 1];
 
   return <main className="photobook-gallery-screen">
     <div className="container-fluid photobook-gallery-container">
@@ -74,16 +77,19 @@ export default function PhotobookPortalGalleryPage() {
     {activePhoto && <div className="photobook-lightbox" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) closeViewer(); }}>
       <section className="photobook-lightbox-dialog" role="dialog" aria-modal="true" aria-label="Visor de fotografías">
         <div className="photobook-lightbox-toolbar">
-          <div className="photobook-lightbox-caption"><span>{activePhoto.filename}</span><small>{activePhotoIndex + 1} / {photos.length}</small></div>
+          <div className="photobook-lightbox-caption"><span>{activePhoto.filename}</span><small>Álbum · {spreadStart + 1}–{Math.min(spreadStart + 2, photos.length)} de {photos.length}</small></div>
           <div className="photobook-lightbox-actions">
             <a href={activePhoto.url} download aria-label={`Descargar ${activePhoto.filename}`}><Download size={18} /></a>
             <button type="button" onClick={closeViewer} aria-label="Cerrar visor"><X size={21} /></button>
           </div>
         </div>
-        <div className="photobook-lightbox-stage">
-          <button className="photobook-lightbox-nav photobook-lightbox-previous" type="button" onClick={showPreviousPhoto} aria-label="Fotografía anterior"><ChevronLeft size={28} /></button>
-          <img key={activePhoto.photoId} src={activePhoto.url} alt={activePhoto.filename} />
-          <button className="photobook-lightbox-nav photobook-lightbox-next" type="button" onClick={showNextPhoto} aria-label="Fotografía siguiente"><ChevronRight size={28} /></button>
+        <div className="photobook-lightbox-stage photobook-album-stage">
+          <button className="photobook-lightbox-nav photobook-lightbox-previous" type="button" onClick={showPreviousPhoto} aria-label="Pliego anterior"><ChevronLeft size={28} /></button>
+          <div className="photobook-album-spread">
+            <div className="photobook-album-page photobook-album-page-left"><img key={leftPage.photoId} src={leftPage.url} alt={leftPage.filename} /></div>
+            {rightPage ? <div className="photobook-album-page photobook-album-page-right"><img key={rightPage.photoId} src={rightPage.url} alt={rightPage.filename} /></div> : <div className="photobook-album-page photobook-album-page-right photobook-album-page-empty" aria-hidden="true" />}
+          </div>
+          <button className="photobook-lightbox-nav photobook-lightbox-next" type="button" onClick={showNextPhoto} aria-label="Pliego siguiente"><ChevronRight size={28} /></button>
         </div>
       </section>
     </div>}
