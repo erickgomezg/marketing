@@ -141,6 +141,7 @@ services:
       PHOTOBOOK_MINIO_BUCKET: ${PHOTOBOOK_MINIO_BUCKET:-photobook-private}
       PHOTOBOOK_PUBLIC_MEDIA_BASE_URL: ${PHOTOBOOK_PUBLIC_MEDIA_BASE_URL:-}
       PHOTOBOOK_PORTAL_JWT_TTL_SECONDS: ${PHOTOBOOK_PORTAL_JWT_TTL_SECONDS:-900}
+      SERVER_MONITOR_URL: http://server-monitor:3200
     expose: ["3000"]
     depends_on:
       postgres:
@@ -161,7 +162,53 @@ services:
       timeout: 5s
       retries: 5
       start_period: 20s
-    networks: [web, data]
+    networks: [web, data, monitoring]
+
+  server-monitor:
+    build: ./server-monitor
+    restart: unless-stopped
+    environment:
+      PORT: 3200
+      DOCKER_API_URL: http://docker-socket-proxy:2375
+    expose: ["3200"]
+    volumes:
+      - /proc:/host/proc:ro
+      - /:/host/root:ro
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+    mem_limit: 128m
+    cpus: 0.50
+    depends_on:
+      docker-socket-proxy:
+        condition: service_started
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3200/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 15s
+      timeout: 3s
+      retries: 5
+      start_period: 10s
+    networks: [monitoring]
+
+  docker-socket-proxy:
+    image: tecnativa/docker-socket-proxy:0.3.0
+    restart: unless-stopped
+    environment:
+      CONTAINERS: 1
+      INFO: 1
+      PING: 1
+      VERSION: 1
+      POST: 0
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+    mem_limit: 64m
+    expose: ["2375"]
+    networks: [monitoring]
 
   whatsapp-worker:
     image: ai-marketing-manager-whatsapp-worker:dev
@@ -273,4 +320,6 @@ networks:
   whatsapp-egress:
     driver: bridge
   minio-proxy:
+    internal: true
+  monitoring:
     internal: true

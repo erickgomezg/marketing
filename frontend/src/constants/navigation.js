@@ -1,6 +1,6 @@
 import {
   LayoutDashboard, GitCompareArrows, FileBarChart2, Sparkles, MessageCircle, Share2, UsersRound, Settings2, BookImage,
-  Facebook, Instagram, Music2,
+  Facebook, Instagram, Music2, Server,
 } from 'lucide-react';
 
 export const primaryNavigation = [
@@ -16,10 +16,11 @@ export const primaryNavigation = [
   { label: 'Photobook', to: '/photobook', icon: BookImage },
   { label: 'Usuarios', to: '/users', icon: UsersRound },
   { label: 'Ajustes', to: '/settings', icon: Settings2 },
+  { label: 'Servidor', to: '/server-monitoring', icon: Server },
 ];
 
 export const pageNames = {
   '/': 'Dashboard', '/comparison': 'Comparación de canales', '/reports': 'Reportes', '/ai': 'Inteligencia Artificial',
   '/whatsapp': 'WhatsApp', '/connections': 'Conexiones', '/photobook': 'Photobook', '/users': 'Usuarios', '/settings': 'Ajustes',
-  '/channels/facebook': 'Facebook', '/channels/instagram': 'Instagram', '/channels/tiktok': 'TikTok',
+  '/server-monitoring': 'Monitoreo del servidor', '/channels/facebook': 'Facebook', '/channels/instagram': 'Instagram', '/channels/tiktok': 'TikTok',
 };

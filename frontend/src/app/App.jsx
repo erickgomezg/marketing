@@ -16,6 +16,7 @@ const PhotobookPage = lazy(() => import('../modules/photobook/PhotobookPage.jsx'
 const PhotobookPortalLoginPage = lazy(() => import('../modules/photobook/PhotobookPortalLoginPage.jsx'));
 const PhotobookPortalGalleryPage = lazy(() => import('../modules/photobook/PhotobookPortalGalleryPage.jsx'));
 const SettingsPage = lazy(() => import('../modules/settings/SettingsPage.jsx'));
+const ServerMonitoringPage = lazy(() => import('../modules/server-monitoring/ServerMonitoringPage.jsx'));
 
 function Login({ onLogin, notice = '' }) {
   const [error, setError] = useState(() => notice || (new URLSearchParams(window.location.search).has('auth_error') ? 'No se pudo iniciar sesión. Verifica tus credenciales o la cuenta vinculada.' : ''));
@@ -90,6 +91,7 @@ export default function App() {
           <Route path="/users" element={<UsersPage />} />
           <Route path="/photobook" element={<PhotobookPage />} />
           <Route path="/settings" element={<SettingsPage />} />
+          <Route path="/server-monitoring" element={<ServerMonitoringPage />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </Suspense>}

@@ -1,0 +1,12 @@
+.server-monitoring-page { max-width: 1680px; margin-inline: auto; }
+.server-metric-card { border-radius: 1rem; }
+.server-metric-icon { display: grid; place-items: center; width: 42px; height: 42px; flex: 0 0 42px; border-radius: .85rem; }
+.server-metric-card .progress { height: 6px; border-radius: 99px; background: #edf0f4; }
+.server-live-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 3px #ffffff30; }
+.server-container-name { max-width: 260px; }
+.server-container-image { max-width: 260px; }
+.server-containers-table th { color: #78808c; font-size: .72rem; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; white-space: nowrap; }
+.server-containers-table td { font-size: .875rem; }
+.server-spin { animation: server-spin .8s linear infinite; }
+@keyframes server-spin { to { transform: rotate(360deg); } }
+@media (max-width: 575.98px) { .server-monitoring-page { padding-inline: .25rem; } .server-containers-table { min-width: 520px; } }

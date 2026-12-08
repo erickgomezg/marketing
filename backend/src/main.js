@@ -39,6 +39,9 @@ import { OutboxEncryptor } from './Infrastructure/Security/OutboxEncryptor.js';
 import { SmtpEmailProvider } from './Infrastructure/Providers/SmtpEmailProvider.js';
 import { EmailOutboxDispatcher } from './Application/Services/EmailOutboxDispatcher.js';
 import { UserAdministrationService } from './Application/Services/UserAdministrationService.js';
+import { ServerMonitoringService } from './Application/Services/ServerMonitoringService.js';
+import { HttpServerMetricsProvider } from './Infrastructure/Providers/HttpServerMetricsProvider.js';
+import { createServerMonitoringRoutes } from './Presentation/Routes/serverMonitoringRoutes.js';
 
 const app = express();
 app.set('trust proxy', Number(process.env.TRUST_PROXY_HOPS || 1));
@@ -109,6 +112,8 @@ app.use('/photobook', createPhotobookRoutes({
   authenticate,
   requireAdministrator,
 }));
+const serverMonitoringService = new ServerMonitoringService({ metricsProvider: new HttpServerMetricsProvider() });
+app.use('/server-monitor', createServerMonitoringRoutes({ authenticate, requireAdministrator, service: serverMonitoringService }));
 
 const port = Number(process.env.API_PORT || 3000);
 const adapters = { postgres: createPostgresAdapter(), redis: createRedisAdapter(), minio: createMinioAdapter() };
