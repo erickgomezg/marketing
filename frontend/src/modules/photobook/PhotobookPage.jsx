@@ -124,10 +124,10 @@ export default function PhotobookPage() {
     <PageTitle eyebrow="Galerías privadas" title="Photobook" description="Administra sesiones y comparte un enlace privado con contraseña para cada cliente." action={<button className="button-primary" onClick={() => { setEditing(null); setForm(emptyForm); setModal(true); }}><Plus size={16} />Nueva sesión</button>} />
     {notice && <div className="inline-notice" role="status">{notice}<button onClick={() => setNotice('')}>Cerrar</button></div>}
     {credentials && <div className="photobook-credentials" role="alert">
-      <div><strong>Credenciales de {credentials.title}</strong><p>Guarda esta contraseña ahora. No volverá a mostrarse.</p><a href="/photobook/login" target="_blank" rel="noreferrer">Abrir portal del cliente</a></div>
-      <label>Usuario<input readOnly value={credentials.username} onFocus={(event) => event.target.select()} /></label>
-      <label>Contraseña<input readOnly value={credentials.password} onFocus={(event) => event.target.select()} /></label>
-      <div className="photobook-credential-actions"><button className="button-secondary" onClick={() => copy(`Usuario: ${credentials.username}\nContraseña: ${credentials.password}`)}><Copy size={15} />Copiar credenciales</button><button className="icon-button" onClick={() => setCredentials(null)} aria-label="Cerrar"><X size={17} /></button></div>
+      <div><strong>Acceso privado · {credentials.title}</strong><p>Comparte el enlace y esta contraseña. La contraseña sólo se muestra ahora.</p><a href={publicGalleryUrl(credentials.publicSlug)} target="_blank" rel="noreferrer">Abrir galería del cliente</a></div>
+      <label>Enlace privado<input readOnly value={publicGalleryUrl(credentials.publicSlug)} onFocus={(event) => event.target.select()} /></label>
+      <label>Contraseña · 10 caracteres<input readOnly value={credentials.password} onFocus={(event) => event.target.select()} /></label>
+      <div className="photobook-credential-actions"><button className="button-secondary" onClick={() => copy(`Galería: ${publicGalleryUrl(credentials.publicSlug)}\\nContraseña: ${credentials.password}`)}><Copy size={15} />Copiar enlace y contraseña</button><button className="icon-button" onClick={() => setCredentials(null)} aria-label="Cerrar"><X size={17} /></button></div>
     </div>}
     {loading ? <div className="page-loading">Cargando sesiones…</div> : sessions.length === 0 ? <Card className="photobook-empty"><BookImage size={28} /><h2>Aún no hay sesiones</h2><p>Crea la primera sesión para preparar una galería privada.</p><button className="button-primary" onClick={() => { setEditing(null); setForm(emptyForm); setModal(true); }}><Plus size={16} />Crear sesión</button></Card> :
       <div className="photobook-grid">{sessions.map((session) => <Card className="photobook-session-card" key={session.sessionId}>
