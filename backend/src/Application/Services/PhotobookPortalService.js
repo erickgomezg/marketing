@@ -4,7 +4,7 @@ export class PhotobookPortalService {
   }
 
   async login(publicSlug, password) {
-    const validSlug = typeof publicSlug === 'string' && /^\\d{13}$/.test(publicSlug);
+    const validSlug = typeof publicSlug === 'string' && /^\d{13}$/.test(publicSlug);
     const validPassword = typeof password === 'string' && /^[a-z0-9]{10}$/.test(password);
     const candidatePassword = typeof password === 'string' && password.length <= 256 ? password : 'invalidpass';
     const access = validSlug ? await this.repository.lookupAccess(publicSlug) : null;
