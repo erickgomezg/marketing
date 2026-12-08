@@ -170,10 +170,14 @@ services:
     environment:
       PORT: 3200
       DOCKER_API_URL: http://docker-socket-proxy:2375
+      PHOTOBOOK_STORAGE_PATH: /host/photobook-storage
+      PHOTOBOOK_STORAGE_MOUNTPOINT: ${PHOTOBOOK_STORAGE_HOST_PATH:-/mnt/photobook-storage}
+      HOST_MOUNTINFO_PATH: /host/proc/1/mountinfo
     expose: ["3200"]
     volumes:
       - /proc:/host/proc:ro
       - /:/host/root:ro
+      - ${PHOTOBOOK_STORAGE_HOST_PATH:-/mnt/photobook-storage}:/host/photobook-storage:ro
     read_only: true
     security_opt:
       - no-new-privileges:true
