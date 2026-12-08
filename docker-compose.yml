@@ -189,7 +189,7 @@ services:
       timeout: 3s
       retries: 5
       start_period: 10s
-    networks: [monitoring, docker-api]
+    networks: [monitoring]
 
   docker-socket-proxy:
     image: tecnativa/docker-socket-proxy:0.3.0
@@ -208,7 +208,7 @@ services:
     cap_drop: [ALL]
     mem_limit: 64m
     expose: ["2375"]
-    networks: [docker-api]
+    networks: [monitoring]
 
   whatsapp-worker:
     image: ai-marketing-manager-whatsapp-worker:dev
@@ -322,6 +322,4 @@ networks:
   minio-proxy:
     internal: true
   monitoring:
-    internal: true
-  docker-api:
     internal: true

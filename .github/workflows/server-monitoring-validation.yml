@@ -1,0 +1,63 @@
+name: Server monitoring validation
+
+on:
+  push:
+    branches: [dev]
+    paths:
+      - 'server-monitor/**'
+      - 'backend/src/**'
+      - 'frontend/src/modules/server-monitoring/**'
+      - 'frontend/src/app/App.jsx'
+      - 'frontend/src/constants/navigation.js'
+      - 'docker-compose.yml'
+      - '.github/workflows/server-monitoring-validation.yml'
+  pull_request:
+    branches: [main, dev]
+    paths:
+      - 'server-monitor/**'
+      - 'backend/src/**'
+      - 'frontend/src/modules/server-monitoring/**'
+      - 'frontend/src/app/App.jsx'
+      - 'frontend/src/constants/navigation.js'
+      - 'docker-compose.yml'
+      - '.github/workflows/server-monitoring-validation.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check monitoring agent syntax
+        run: node --check server-monitor/src/main.js
+      - name: Install backend dependencies
+        working-directory: backend
+        run: npm install --no-audit --no-fund
+      - name: Run backend tests
+        working-directory: backend
+        run: npm test
+      - name: Install frontend dependencies
+        working-directory: frontend
+        run: npm install --no-audit --no-fund
+      - name: Build frontend
+        working-directory: frontend
+        run: npm run build
+      - name: Validate Docker Compose
+        env:
+          PGPASSWORD: validation-password
+          APP_DB_PASSWORD: validation-app-password
+          BOOTSTRAP_ADMIN_EMAIL: admin@example.test
+          BOOTSTRAP_ADMIN_PASSWORD: validation-admin-password
+          BOOTSTRAP_ADMIN_NAME: Validation Admin
+          AUTH_JWT_SECRET: validation-secret-at-least-32-characters-long
+          WHATSAPP_INTERNAL_TOKEN: validation-whatsapp-token
+          MINIO_ACCESS_KEY: validation-minio-access
+          MINIO_SECRET_KEY: validation-minio-secret
+        run: docker compose config --quiet
