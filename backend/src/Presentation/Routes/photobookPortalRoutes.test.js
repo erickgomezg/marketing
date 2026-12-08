@@ -65,7 +65,7 @@ test('login route accepts only the slug-scoped password and sets a path-scoped H
   };
   await handler({ params: { publicSlug }, body: { password: 'abc123def4' } }, response);
   assert.deepEqual(calls, [[publicSlug, 'abc123def4']]);
-  assert.equal(response.cookieData.name, 'photobook_access');
+  assert.equal(response.cookieData.name, 'photobook_access_v2');
   assert.equal(response.cookieData.options.httpOnly, true);
   assert.equal(response.cookieData.options.secure, true);
   assert.equal(response.cookieData.options.path, `/api/photobook/public/${publicSlug}`);
