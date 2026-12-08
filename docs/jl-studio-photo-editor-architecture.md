@@ -11,11 +11,12 @@
 3. **Integración por contrato:** cada producto consumidor entrega una referencia de origen autorizada y recibe un resultado/version ID. El editor no debe aceptar permisos implícitos desde un ID de fotografía.
 4. **Original inmutable:** nunca se sobrescribe el archivo fuente. Cada exportación genera una nueva versión derivada.
 5. **Edición no destructiva:** guardar proyecto significa guardar operaciones/estado editable; exportar significa producir un archivo rasterizado. Son operaciones distintas.
-6. **Clean Architecture:** Domain y Application no dependen de Filerobot, Fabric, Canvas ni MinIO. Los adaptadores viven en Infrastructure o en el frontend como drivers.
-7. **Persistencia PostgreSQL:** el acceso de aplicación a datos se realizará exclusivamente mediante Stored Procedures agrupados por entidad y parámetro `p_accion`. Ninguna consulta SQL en controladores o casos de uso.
-8. **Seguridad:** JWT de usuario y RBAC Admin/Viewer para la herramienta. La autorización sobre la imagen fuente y el destino de la versión se valida en backend; nunca se confía en IDs enviados por el navegador.
-9. **Almacenamiento:** originales, previews y versiones exportadas en almacenamiento privado compatible con S3/MinIO. Credenciales nunca llegan al browser; descargas mediante endpoint autorizado o URL firmada de vida corta.
-10. **Independencia de Photobook:** no se cambia el esquema, las rutas, los permisos, el bucket ni el flujo existente de Photobook durante esta fase.
+6. **Presets como capacidad de primera clase:** los presets son recursos independientes y reutilizables, no simples filtros ni ajustes guardados dentro de una fotografía. Se pueden aplicar, previsualizar, crear desde una edición, guardar, versionar, duplicar, organizar, compartir y archivar.
+7. **Clean Architecture:** Domain y Application no dependen de Filerobot, Fabric, Canvas ni MinIO. Los adaptadores viven en Infrastructure o en el frontend como drivers.
+8. **Persistencia PostgreSQL:** el acceso de aplicación a datos se realizará exclusivamente mediante Stored Procedures agrupados por entidad y parámetro `p_accion`. Ninguna consulta SQL en controladores o casos de uso.
+9. **Seguridad:** JWT de usuario y RBAC Admin/Viewer para la herramienta. La autorización sobre la imagen fuente, el preset y el destino de la versión se valida en backend; nunca se confía en IDs enviados por el navegador.
+10. **Almacenamiento:** originales, previews, miniaturas y versiones exportadas en almacenamiento privado compatible con S3/MinIO. Credenciales nunca llegan al browser; descargas mediante endpoint autorizado o URL firmada de vida corta.
+11. **Independencia de Photobook:** no se cambia el esquema, las rutas, los permisos, el bucket ni el flujo existente de Photobook durante esta fase.
 
 ## 2. Arquitectura lógica
 
@@ -27,9 +28,9 @@ JL Studio products
           │
           ▼
 JL Studio Photo Editor (independent application/module)
-  ├── Presentation: workspace, panels, toolbar, dialogs
-  ├── Application: open source, apply operation, save project, export
-  ├── Domain: EditProject, EditOperation, AssetVersion, policies
+  ├── Presentation: workspace, panels, preset browser, toolbar
+  ├── Application: open source, apply/save preset, edit, save project, export
+  ├── Domain: EditProject, EditOperation, Preset, PresetVersion, AssetVersion
   └── Editor Engine Port
         ├── Filerobot adapter (candidate: crop, adjustments, filters, annotations)
         ├── Custom Canvas/Konva adapter (custom tools and compositing)
@@ -49,16 +50,70 @@ Backend API (JWT + RBAC)
 
 | Componente | Responsabilidad |
 |---|---|
-| Presentation | UI propia JL Studio, Bootstrap 5, responsive, accesibilidad |
+| Presentation | UI propia JL Studio, Bootstrap 5, responsive, accesibilidad y biblioteca de presets |
 | Application | Casos de uso y orquestación; no conoce SDKs ni SQL |
-| Domain | Proyecto, operaciones, versiones, validación de reglas |
+| Domain | Proyecto, operaciones, presets, versiones y validación de reglas |
 | Editor Engine Port | Contrato neutral para cargar, transformar, serializar y exportar |
+| Preset Service | Validar esquema, aplicar parámetros, crear y versionar presets, resolver compatibilidad |
 | Engine adapters | Traducción del contrato a Filerobot/Canvas/Konva u otro motor |
 | API | Autenticación, autorización, validación y límites de archivos |
 | PostgreSQL | Metadatos y estado mediante Stored Procedures |
-| MinIO | Objetos privados; originales inmutables y derivados separados |
+| MinIO | Objetos privados; originales, miniaturas y derivados separados |
 
-## 3. Evaluación del motor open source
+## 3. Presets: diseño funcional y de dominio
+
+### Experiencia de usuario
+
+La biblioteca de presets tendrá categorías y filtros para facilitar la selección:
+
+- **Mis presets:** creados por el usuario.
+- **JL Studio:** presets oficiales compartidos por administradores.
+- **Del proyecto/equipo:** presets compartidos dentro del ámbito autorizado.
+- **Favoritos:** accesos rápidos personales.
+- **Recientes:** últimos presets aplicados.
+
+Cada preset tendrá una miniatura de referencia, nombre, descripción, categoría, autor, fecha/versión y compatibilidad. La miniatura sirve para descubrir el estilo; no debe confundirse con la receta editable.
+
+Flujo esperado:
+1. Seleccionar una fotografía y abrir la biblioteca.
+2. Previsualizar el preset sin alterar la edición actual.
+3. Aplicarlo de forma no destructiva.
+4. Ajustar manualmente los parámetros resultantes.
+5. Guardar la edición como proyecto o crear un preset nuevo desde los ajustes actuales.
+6. Elegir visibilidad y ámbito de uso antes de guardar.
+
+### Tipos de preset
+
+- **Color y tono:** exposición, brillo, contraste, luces, sombras, blancos, negros, saturación, vibrance y temperatura, según soporte del motor.
+- **Looks creativos:** estilos cálidos, fríos, vintage, cinematográficos, blanco y negro, etc.
+- **Efectos:** viñeta, grano, desenfoque y otros efectos que el motor soporte.
+- **Composición/plantilla (fase posterior):** presets que incluyan capas, textos, tipografía, posiciones, máscaras o elementos gráficos. Se mantendrán separados de los presets fotográficos simples.
+
+### Modelo de dominio
+
+- `Preset`: id, name, description, category, ownerUserId, scope, visibility, status, currentVersionId, createdAt, updatedAt.
+- `PresetVersion`: id, presetId, versionNumber, schemaVersion, engineAdapter, engineVersion, parameters, createdAt, createdBy.
+- `PresetFavorite`: userId, presetId, createdAt.
+- `PresetAsset`: presetId, previewObjectKey, previewMime, previewChecksum (la miniatura es opcional y nunca reemplaza los parámetros).
+
+Ámbitos propuestos:
+- `private`: sólo propietario.
+- `team`: miembros autorizados del equipo/organización.
+- `studio`: catálogo oficial JL Studio administrado por Admin.
+
+### Reglas de aplicación y compatibilidad
+
+- Aplicar un preset crea una operación dentro del proyecto; no modifica el preset ni el original.
+- La edición manual posterior no modifica el preset de origen.
+- Guardar como preset crea uno nuevo o una nueva versión explícita; nunca muta silenciosamente una versión publicada.
+- Las versiones de preset son inmutables. Un preset nuevo puede derivarse de uno existente, registrando su origen.
+- Los parámetros se guardan en un esquema neutral y versionado. Si un adaptador necesita datos propios, se guardan en un payload separado identificado por motor y versión.
+- Al aplicar un preset incompatible, el sistema debe informar qué operaciones no puede traducir; no debe descartar silenciosamente parámetros.
+- Un preset puede definir una lista de operaciones soportadas, valores y límites. El backend valida el esquema y los rangos.
+- La miniatura se genera a partir de una imagen de muestra autorizada o una imagen de catálogo; no almacenar fotografías privadas de clientes como previews globales.
+- La aplicación masiva a varias fotos será una capacidad posterior y deberá ofrecer previsualización y confirmación antes de exportar.
+
+## 4. Evaluación del motor open source
 
 ### Candidato inicial: Filerobot Image Editor
 
@@ -68,7 +123,7 @@ Backend API (JWT + RBAC)
 - Herramientas documentadas: crop, resize, rotate/flip, ajustes, filtros, anotaciones/dibujo, watermark, undo/redo y estado de diseño experimental.
 - La API `onSave(imageData, designState)` permite separar exportación de estado de edición.
 - Riesgo/limitación: no equivale a Photoshop completo; la gestión avanzada de capas, máscaras, selección compleja, composición y retoque profesional requiere módulos propios u otro motor.
-- Decisión: adoptarlo como primer adaptador a validar en una fase técnica separada; no acoplar dominio ni persistencia a su modelo interno.
+- Decisión: adoptarlo como primer adaptador a validar en una fase técnica separada; no acoplar dominio ni persistencia a su modelo interno. Debemos comprobar que los controles que usemos permitan exportar/serializar de forma estable los parámetros que componen los presets.
 
 ### Referencias evaluadas
 
@@ -77,32 +132,40 @@ Backend API (JWT + RBAC)
 - Fabric.js: https://github.com/fabricjs/fabric.js — alternativa de bajo nivel para composición de objetos y herramientas propias.
 - Editx: https://github.com/amrelbialy/editx — candidato de observación; validar madurez y compatibilidad antes de adoptarlo.
 
-## 4. Contratos de dominio propuestos
+## 5. Contratos de dominio propuestos
 
 - `AssetReference`: producto propietario, identificador del recurso, versión origen y autorización contextual.
 - `EditProject`: id, asset reference, engine-independent document state, schema version, created/updated timestamps.
 - `EditOperation`: operación normalizada, parámetros validados, orden y versión de herramienta.
+- `Preset`: identidad estable, propietario, ámbito, visibilidad, categoría y versión vigente.
+- `PresetVersion`: versión inmutable con esquema de parámetros, versión de esquema, adaptador y compatibilidad del motor.
 - `AssetVersion`: id, project id, object key, MIME, dimensions, checksum, created by, created at.
 - `EditorEnginePort`: `load(source)`, `apply(operation)`, `undo()`, `redo()`, `serialize()`, `export(options)`, `dispose()`.
+- `PresetCompatibilityPort`: valida y traduce parámetros de preset al adaptador activo, devolviendo incompatibilidades explícitas.
 
 El estado del motor open source puede conservarse como payload de adaptador versionado, pero el dominio debe conservar también metadatos neutrales y la versión del esquema para migraciones futuras.
 
-## 5. Persistencia propuesta (no implementada)
+## 6. Persistencia propuesta (no implementada)
 
 Funciones PostgreSQL, agrupadas por entidad y con `p_accion`:
 
 - `usp_photo_editor_project(p_accion, ...)`: create, get, update_state, list, archive.
 - `usp_photo_editor_operation(p_accion, ...)`: append, list, remove, reorder.
 - `usp_photo_editor_asset_version(p_accion, ...)`: create, get, list, mark_failed, archive.
+- `usp_photo_editor_preset(p_accion, ...)`: create, get, list, update_metadata, publish, archive, duplicate.
+- `usp_photo_editor_preset_version(p_accion, ...)`: create_version, get, list, set_current.
+- `usp_photo_editor_preset_favorite(p_accion, ...)`: add, remove, list.
 
-La creación de una versión debe registrar estado `pending`, subir el objeto, y confirmar `ready`; ante error, reconciliar estado y objeto huérfano. No se debe marcar como lista una versión cuyo objeto no se haya verificado.
+Los Stored Procedures deben validar autorización/propiedad cuando aplique y devolver errores de dominio claros. Los permisos de equipo/organización se validarán además en el caso de uso.
+
+La creación de una versión de asset debe registrar estado `pending`, subir el objeto, y confirmar `ready`; ante error, reconciliar estado y objeto huérfano. No se debe marcar como lista una versión cuyo objeto no se haya verificado.
 
 No se crea ninguna migración ni Stored Procedure en esta POC.
 
-## 6. Seguridad y almacenamiento
+## 7. Seguridad y almacenamiento
 
-- JWT obligatorio en API privada; Admin administra y exporta; Viewer sólo consulta recursos que ya tenga autorizados.
-- Revalidar el permiso de origen y destino en cada operación; no confiar en un `assetId` o `projectId` aislado.
+- JWT obligatorio en API privada; Admin administra y publica presets oficiales; Viewer sólo consulta/aplica presets visibles y recursos que ya tenga autorizados. Las capacidades exactas deben alinearse con el RBAC vigente.
+- Revalidar el permiso de origen, preset y destino en cada operación; no confiar en un `assetId`, `projectId` o `presetId` aislado.
 - Validar MIME real, extensión, firma, dimensiones y tamaño. Límites configurables por producto y tipo de exportación.
 - Desactivar SVG/HTML como entrada en la primera versión para reducir superficie de ataque.
 - MinIO privado con service account de mínimo privilegio; no reutilizar credenciales root.
@@ -111,7 +174,7 @@ No se crea ninguna migración ni Stored Procedure en esta POC.
 - URLs firmadas de corta duración; no registrar tokens ni URLs completas.
 - La POC actual sólo usa archivos locales del navegador y no sube datos ni guarda proyectos.
 
-## 7. Prueba de concepto 0.1
+## 8. Prueba de concepto 0.1
 
 Ruta interna: `/photo-editor` (requiere sesión de usuario Administrador por el guard de rol actual).
 
@@ -126,36 +189,42 @@ Incluye:
 
 No incluye:
 - Persistencia, API, Stored Procedures, MinIO ni conexión con Photobook.
+- Presets persistentes (biblioteca, crear/editar/publicar/compartir), aunque la estructura de dominio ya está definida.
 - Capas, máscaras, pinceles, clonado, selección avanzada ni historial persistente.
 - Garantía de calidad profesional para archivos RAW, CMYK o imágenes gigantes.
 
 La POC usa un motor Canvas temporal para probar la experiencia y el límite del módulo. No constituye la decisión de motor de producción. Filerobot se valida como adaptador en la siguiente iteración; herramientas avanzadas se construirán detrás del mismo contrato.
 
-## 8. Fases siguientes
+## 9. Fases siguientes
 
 1. **Validación POC 0.1:** abrir, ajustar, rotar, voltear, restablecer, exportar y probar responsive.
-2. **Spike Filerobot:** integrar versión estable fijada, resolver dependencias React 18, medir bundle, probar CORS, memoria, save callback y serialización; mantenerlo detrás del adapter.
+2. **Spike Filerobot:** integrar versión estable fijada, resolver dependencias React 18, medir bundle, probar CORS, memoria, save callback, serialización y compatibilidad de presets.
 3. **Dominio y API:** contratos, casos de uso, JWT/RBAC y Stored Procedures con pruebas aisladas.
-4. **Proyectos no destructivos:** guardar estado, operaciones, versiones y recuperación.
-5. **Herramientas propias:** capas, texto, máscaras, pinceles, clonado y composición según resultados de evaluación.
-6. **Integración Photobook:** botón/acción que abre el editor con referencia autorizada y devuelve una nueva versión; sin modificar el original ni el portal público.
-7. **Hardening y producción:** límites, procesamiento asíncrono, observabilidad, pruebas de seguridad, rendimiento y plan de rollback.
+4. **Presets v1:** biblioteca, categorías, búsqueda, favoritos, previsualización, aplicar, crear desde edición, guardar y versionar; comenzar con presets fotográficos de color/tono.
+5. **Proyectos no destructivos:** guardar estado, operaciones, versiones y recuperación.
+6. **Herramientas propias:** capas, texto, máscaras, pinceles, clonado y composición según resultados de evaluación.
+7. **Integración Photobook:** botón/acción que abre el editor con referencia autorizada y devuelve una nueva versión; sin modificar el original ni el portal público.
+8. **Hardening y producción:** límites, procesamiento asíncrono, observabilidad, pruebas de seguridad, rendimiento y plan de rollback.
 
-## 9. Criterios de aceptación antes de integrar
+## 10. Criterios de aceptación antes de integrar
 
 - El original permanece idéntico tras editar/exportar.
 - Dos proyectos pueden editar el mismo original sin pisarse.
 - El proyecto puede reabrirse con la misma versión de motor o una migración explícita de estado.
+- Un preset aplicado se puede ajustar sin cambiar el preset guardado.
+- Una versión de preset es inmutable y puede volver a aplicarse de forma reproducible.
+- La incompatibilidad entre preset y motor se comunica sin pérdida silenciosa de parámetros.
 - Los exports se asocian a una versión y checksum.
 - Admin/Viewer se aplica también en backend.
 - Ninguna ruta de aplicación ejecuta SQL directo.
 - El módulo puede ser consumido por Photobook sin importar componentes ni tablas internas de Photobook.
 - No se despliega hasta completar pruebas y autorización expresa.
 
-## 10. Estado y decisiones
+## 11. Estado y decisiones
 
 - Arquitectura híbrida aprobada.
 - Alcance independiente/reutilizable aprobado.
+- Presets incorporados como capacidad de primera clase en el diseño.
 - POC frontend 0.1 implementada en `dev`; requiere validación local.
 - No se añadieron dependencias externas en esta POC.
 - No se crearon tablas, Stored Procedures ni endpoints.
