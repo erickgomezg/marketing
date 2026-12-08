@@ -146,13 +146,18 @@ FROM public.usp_photobook_photo(
 
 SELECT * FROM public.usp_photobook_cover('set', '11111111-1111-4111-8111-111111111111', :'session_id', :'photo_id_2', NULL);
 SELECT 1 / CASE WHEN count(*) = 1 THEN 1 ELSE 0 END AS public_cover_assertion
-FROM public.usp_photobook_cover('public_get', NULL, NULL, NULL, :'created_slug')
+FROM public.usp_photobook_cover('public_get', NULL, NULL, NULL, :'created_slug') AS f(result)
 WHERE result->>'object_key' = 'photobook/validation-2.png';
 
 DO $cover_delete_guard$
+DECLARE v_session_id uuid; v_photo_id uuid;
 BEGIN
+  SELECT s.session_id, s.cover_photo_id INTO v_session_id, v_photo_id
+  FROM public.photobook_session s
+  JOIN public.photobook_access a ON a.session_id=s.session_id
+  WHERE a.public_slug='1234567890123';
   BEGIN
-    PERFORM * FROM public.usp_photobook_photo('delete', '11111111-1111-4111-8111-111111111111', :'photo_id_2', NULL, NULL, NULL, NULL, NULL, NULL, NULL, 0);
+    PERFORM * FROM public.usp_photobook_photo('delete', '11111111-1111-4111-8111-111111111111', v_photo_id, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 0);
     RAISE EXCEPTION 'Expected selected cover deletion to fail';
   EXCEPTION WHEN SQLSTATE '23503' THEN NULL;
   END;
