@@ -26,6 +26,7 @@ on:
       - 'backend/src/Infrastructure/Database/StoredProcedures/postgresql-photobook.sql'
       - 'backend/src/Infrastructure/Database/StoredProcedures/postgresql-photobook-reorder.sql'
       - 'backend/src/Infrastructure/Database/StoredProcedures/postgresql-photobook-public-links.sql'
+      - 'backend/src/Infrastructure/Database/StoredProcedures/validate-photobook-public-links.sql'
       - 'backend/src/Infrastructure/Database/StoredProcedures/validate-photobook-security.sql'
       - 'backend/src/Infrastructure/Database/initialize.js'
       - 'scripts/validate-photobook-phase1.sh'
