@@ -48,7 +48,7 @@ export default function PhotobookPortalGalleryPage() {
   const logout = async () => {
     closeViewer();
     await fetch(`/api/photobook/public/${publicSlug}/logout`, { method: 'POST' }).catch(() => {});
-    navigate('/photobook/login', { replace: true });
+    navigate(`/${publicSlug}/login`, { replace: true });
   };
 
   const activePhoto = activePhotoIndex === null ? null : photos[activePhotoIndex];
