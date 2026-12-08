@@ -77,7 +77,8 @@ BEGIN
   IF p_accion = 'create' THEN
     IF length(btrim(coalesce(p_title, ''))) = 0
        OR p_access_username IS NULL
-       OR p_access_username !~ '^[0-9]{13}       OR p_access_password_hash IS NULL
+       OR p_access_username !~ '^[0-9]{13}$'
+       OR p_access_password_hash IS NULL
        OR length(p_access_password_hash) < 30 THEN
       RAISE EXCEPTION USING ERRCODE = '22023', MESSAGE = 'Invalid session or access data';
     END IF;
