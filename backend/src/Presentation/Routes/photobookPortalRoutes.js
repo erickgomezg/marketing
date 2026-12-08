@@ -1,6 +1,6 @@
 import { Router } from 'express';
 
-const COOKIE_NAME = 'photobook_access';
+const COOKIE_NAME = 'photobook_access_v2';
 const publicSlugPattern = /^\d{13}$/;
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const cookiePath = (publicSlug) => `/api/photobook/public/${publicSlug}`;
