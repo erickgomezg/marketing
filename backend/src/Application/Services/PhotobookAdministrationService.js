@@ -38,7 +38,7 @@ export class PhotobookAdministrationService {
         if (error.code !== '23505' || attempt === 2) throw error;
       }
     }
-    if (!created?.session || !created?.access_id || !/^\\d{13}$/.test(created.public_slug || '')) {
+    if (!created?.session || !created?.access_id || !/^\d{13}$/.test(created.public_slug || '')) {
       throw Object.assign(new Error('Photobook session could not be created'), { code: 'PHOTOBOOK_CREATE_FAILED' });
     }
     return {
