@@ -50,7 +50,7 @@ export function createPhotobookPortalRoutes({ service, tokenService }) {
     if (!uuidPattern.test(request.params.photoId)) return response.status(404).json({ error: 'Fotografía no encontrada.' });
     try {
       response.set('Cache-Control', 'no-store');
-      response.json(await service.getGalleryPhoto({ ...request.photobookClaims, photoId: request.params.photoId }));
+      response.json(await service.getGalleryPhoto(request.photobookClaims, request.params.photoId));
     } catch (error) {
       const status = error.code === 'PHOTOBOOK_NOT_FOUND' ? 404 : error.code === '42501' ? 401 : error.status || 503;
       response.status(status).json({ error: status === 401 ? 'Acceso a la galería revocado o expirado.' : 'No fue posible cargar la fotografía.' });
