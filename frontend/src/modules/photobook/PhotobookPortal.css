@@ -985,3 +985,218 @@
   }
   .photobook-download-all-button svg { flex:0 0 auto; }
 }
+
+
+/* Full-screen client welcome cover */
+.photobook-welcome-screen {
+  position: relative;
+  display: flex;
+  min-height: 100vh;
+  min-height: 100svh;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  isolation: isolate;
+  padding: clamp(30px, 6vw, 72px) 18px;
+  color: #fff;
+  background: #292522;
+}
+.photobook-welcome-background {
+  position: absolute;
+  z-index: -3;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 42%;
+  animation: pb-welcome-image-in 1.2s cubic-bezier(.2,.7,.2,1) both;
+}
+.photobook-welcome-fallback {
+  background:
+    radial-gradient(ellipse at 70% 25%, rgba(190,151,137,.38), transparent 42%),
+    linear-gradient(135deg, #51413c, #171615 72%);
+}
+.photobook-welcome-overlay {
+  position: absolute;
+  z-index: -2;
+  inset: 0;
+  background:
+    linear-gradient(90deg, rgba(17,15,14,.42), rgba(17,15,14,.18) 52%, rgba(17,15,14,.26)),
+    linear-gradient(0deg, rgba(15,13,12,.34), rgba(15,13,12,.12) 48%, rgba(15,13,12,.2));
+}
+.photobook-welcome-content {
+  display: flex;
+  width: 100%;
+  max-width: 1320px;
+  justify-content: center;
+  text-align: center;
+}
+.photobook-welcome-copy {
+  width: min(100%, 940px);
+  margin: 0 auto;
+  animation: pb-welcome-copy-in .9s .12s cubic-bezier(.2,.7,.2,1) both;
+}
+.photobook-welcome-kicker {
+  display: inline-block;
+  margin-bottom: 18px;
+  color: rgba(255,255,255,.86);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: .28em;
+  text-shadow: 0 2px 18px rgba(0,0,0,.22);
+}
+.photobook-welcome-copy h1 {
+  margin: 0;
+  color: #fff;
+  font-family: Manrope, 'DM Sans', sans-serif;
+  font-size: clamp(34px, 5.1vw, 68px);
+  font-weight: 650;
+  line-height: 1.12;
+  letter-spacing: .025em;
+  text-transform: uppercase;
+  text-wrap: balance;
+  text-shadow: 0 3px 26px rgba(0,0,0,.22);
+}
+.photobook-welcome-date {
+  margin: 22px 0 0;
+  color: rgba(255,255,255,.9);
+  font-size: clamp(11px, 1.3vw, 15px);
+  font-weight: 500;
+  letter-spacing: .22em;
+  text-transform: uppercase;
+  text-shadow: 0 2px 16px rgba(0,0,0,.24);
+}
+.photobook-welcome-description {
+  margin: 18px 0 28px;
+  color: rgba(255,255,255,.88);
+  font-size: clamp(13px, 1.5vw, 16px);
+  font-weight: 400;
+  letter-spacing: .035em;
+  text-shadow: 0 2px 16px rgba(0,0,0,.25);
+}
+.photobook-welcome-form {
+  display: flex;
+  width: min(100%, 430px);
+  flex-direction: column;
+  gap: 12px;
+  margin: 0 auto;
+}
+.photobook-welcome-password {
+  display: flex;
+  min-height: 52px;
+  align-items: center;
+  gap: 12px;
+  padding: 0 15px;
+  border: 1px solid rgba(255,255,255,.62);
+  border-radius: 2px;
+  color: #fff;
+  background: rgba(255,255,255,.13);
+  box-shadow: 0 8px 30px rgba(0,0,0,.08);
+  backdrop-filter: blur(13px);
+  -webkit-backdrop-filter: blur(13px);
+  transition: border-color .25s ease, background .25s ease, box-shadow .25s ease;
+}
+.photobook-welcome-password:focus-within {
+  border-color: rgba(255,255,255,.96);
+  background: rgba(255,255,255,.2);
+  box-shadow: 0 0 0 3px rgba(255,255,255,.12), 0 8px 30px rgba(0,0,0,.12);
+}
+.photobook-welcome-password input {
+  width: 100%;
+  min-width: 0;
+  min-height: 50px;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  color: #fff;
+  background: transparent;
+  font-size: 14px;
+  letter-spacing: .08em;
+}
+.photobook-welcome-password input::placeholder { color: rgba(255,255,255,.86); opacity: 1; letter-spacing: .04em; }
+.photobook-welcome-password input:focus { outline: 0; box-shadow: none; }
+.photobook-welcome-password-toggle {
+  display: grid;
+  flex: 0 0 30px;
+  width: 30px;
+  height: 34px;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  color: rgba(255,255,255,.9);
+  background: transparent;
+}
+.photobook-welcome-submit {
+  display: flex;
+  min-height: 52px;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 0 22px;
+  border: 1px solid rgba(255,255,255,.92);
+  border-radius: 2px;
+  color: #fff;
+  background: rgba(255,255,255,.12);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: .2em;
+  text-transform: uppercase;
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  transition: color .28s ease, background .28s ease, border-color .28s ease, transform .28s ease, box-shadow .28s ease;
+}
+.photobook-welcome-submit:hover:not(:disabled) {
+  transform: translateY(-2px);
+  border-color: #fff;
+  color: #302824;
+  background: rgba(255,255,255,.94);
+  box-shadow: 0 12px 28px rgba(0,0,0,.16);
+}
+.photobook-welcome-submit:disabled { cursor: not-allowed; opacity: .62; }
+.photobook-welcome-private {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin-top: 18px;
+  color: rgba(255,255,255,.78);
+  font-size: 10px;
+  letter-spacing: .06em;
+  text-shadow: 0 2px 12px rgba(0,0,0,.24);
+}
+.photobook-welcome-error {
+  padding: 10px 13px;
+  border: 1px solid rgba(255,220,220,.55);
+  color: #fff;
+  background: rgba(91,28,28,.42);
+  font-size: 12px;
+  text-align: left;
+  backdrop-filter: blur(10px);
+}
+@keyframes pb-welcome-image-in {
+  from { opacity: .72; transform: scale(1.035); }
+  to { opacity: 1; transform: scale(1); }
+}
+@keyframes pb-welcome-copy-in {
+  from { opacity: 0; transform: translateY(18px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@media (max-width: 767.98px) {
+  .photobook-welcome-screen { padding: 34px 18px; }
+  .photobook-welcome-background { object-position: 58% center; }
+  .photobook-welcome-overlay {
+    background:
+      linear-gradient(0deg, rgba(17,15,14,.52), rgba(17,15,14,.2) 72%),
+      rgba(17,15,14,.16);
+  }
+  .photobook-welcome-kicker { margin-bottom: 14px; font-size: 9px; letter-spacing: .2em; }
+  .photobook-welcome-copy h1 { font-size: clamp(30px, 9vw, 48px); }
+  .photobook-welcome-date { margin-top: 16px; font-size: 10px; letter-spacing: .16em; }
+  .photobook-welcome-description { margin: 15px 0 23px; font-size: 13px; }
+  .photobook-welcome-form { width: min(100%, 390px); }
+  .photobook-welcome-password, .photobook-welcome-submit { min-height: 50px; }
+  .photobook-welcome-private { font-size: 9px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .photobook-welcome-background, .photobook-welcome-copy { animation: none; }
+  .photobook-welcome-password, .photobook-welcome-submit { transition: none; }
+}
