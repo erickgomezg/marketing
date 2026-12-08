@@ -51,3 +51,8 @@ La administración permite seleccionar una fotografía como portada desde el mod
 El portal consulta `GET /api/photobook/public/{publicSlug}/cover` antes del login. El endpoint sólo devuelve título y metadatos de portada, nunca el listado de fotos. La URL de portada se firma por 120 segundos. El resto de la galería sigue protegido por contraseña, cookie HttpOnly y JWT de portal.
 
 La migración aditiva `backend/src/Infrastructure/Database/StoredProcedures/postgresql-photobook-cover.sql` requiere respaldo y ejecución manual controlada; no se incorpora al inicializador automático. Debe aplicarse después de las migraciones Photobook de base y enlaces públicos.
+
+
+## Descripción en la portada pública
+
+La portada del cliente muestra el título y la descripción guardada al crear o editar la sesión. No se presenta la fecha del evento en ese espacio ni se sustituye la descripción por texto genérico. `GET /api/photobook/public/{publicSlug}/cover` entrega `title`, `description` y los metadatos mínimos de portada; no expone el listado de fotografías. La función `usp_photobook_cover` devuelve la descripción desde `photobook_session.description` mediante la migración aditiva `postgresql-photobook-public-description.sql`.
