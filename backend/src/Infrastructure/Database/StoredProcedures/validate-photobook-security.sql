@@ -34,7 +34,7 @@ WHERE n.nspname = 'public'
   )
 ORDER BY c.relname;
 
--- 3. Las cuatro funciones deben ser SECURITY DEFINER, pertenecer al owner,
+-- 3. Las funciones Photobook deben ser SECURITY DEFINER, pertenecer al owner,
 -- usar search_path endurecido y ser ejecutables por el runtime.
 SELECT
   p.proname AS funcion,
@@ -55,7 +55,8 @@ WHERE n.nspname = 'public'
     'usp_photobook_session',
     'usp_photobook_access',
     'usp_photobook_photo',
-    'usp_photobook_gallery'
+    'usp_photobook_gallery',
+    'usp_photobook_photo_order'
   )
 ORDER BY p.proname;
 
@@ -68,7 +69,7 @@ SELECT
 -- * photobook_owner: rolcanlogin=false; rolinherit=false; todos los flags
 --   administrativos=false.
 -- * Tablas: propietario=photobook_owner; todos los runtime_* = false.
--- * Funciones: propietario=photobook_owner; security_definer=true;
+-- * Funciones (incluida usp_photobook_photo_order): propietario=photobook_owner; security_definer=true;
 --   configuracion contiene search_path=pg_catalog, pg_temp;
 --   runtime_execute=true; public_execute=false.
 -- * runtime_is_owner_member=false; runtime_can_create_public=false.
@@ -106,7 +107,7 @@ BEGIN
   FROM pg_proc p
   JOIN pg_namespace n ON n.oid = p.pronamespace
   WHERE n.nspname = 'public'
-    AND p.proname IN ('usp_photobook_session','usp_photobook_access','usp_photobook_photo','usp_photobook_gallery')
+    AND p.proname IN ('usp_photobook_session','usp_photobook_access','usp_photobook_photo','usp_photobook_gallery','usp_photobook_photo_order')
     AND pg_get_userbyid(p.proowner) = 'photobook_owner'
     AND p.prosecdef
     AND 'search_path=pg_catalog, pg_temp' = ANY(coalesce(p.proconfig, ARRAY[]::text[]))
@@ -116,8 +117,8 @@ BEGIN
       FROM aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) acl
       WHERE acl.grantee = 0 AND acl.privilege_type = 'EXECUTE'
     );
-  IF v_function_count <> 4 THEN
-    RAISE EXCEPTION 'Photobook function ownership, SECURITY DEFINER or EXECUTE grants are invalid (validated % of 4)', v_function_count;
+  IF v_function_count <> 5 THEN
+    RAISE EXCEPTION 'Photobook function ownership, SECURITY DEFINER or EXECUTE grants are invalid (validated % of 5)', v_function_count;
   END IF;
 
   IF pg_has_role('ai_marketing_app', 'photobook_owner', 'MEMBER')
