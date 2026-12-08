@@ -1,0 +1,110 @@
+-- PHOTOBOOK — incluir la descripción de la sesión en la portada pública.
+-- Migración aditiva: no modifica datos ni agrega columnas.
+-- Ejecutar en producción después de actualizar la rama dev.
+BEGIN;
+
+CREATE OR REPLACE FUNCTION public.usp_photobook_cover(
+  p_accion varchar(20),
+  p_actor_user_id uuid DEFAULT NULL,
+  p_session_id uuid DEFAULT NULL,
+  p_photo_id uuid DEFAULT NULL,
+  p_public_slug varchar(13) DEFAULT NULL
+)
+RETURNS SETOF jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog, pg_temp
+AS $$
+DECLARE
+  v_session public.photobook_session%ROWTYPE;
+  v_photo public.photobook_photo%ROWTYPE;
+BEGIN
+  IF p_accion IN ('set', 'clear') THEN
+    IF NOT EXISTS (
+      SELECT 1 FROM public.app_user
+      WHERE user_id = p_actor_user_id AND is_active AND role = 'Administrador'
+    ) THEN
+      RAISE EXCEPTION USING ERRCODE = '42501', MESSAGE = 'Forbidden';
+    END IF;
+
+    SELECT * INTO v_session
+    FROM public.photobook_session
+    WHERE session_id = p_session_id
+    FOR UPDATE;
+
+    IF NOT FOUND OR v_session.status = 'Archived' THEN
+      RETURN;
+    END IF;
+
+    IF p_accion = 'set' THEN
+      SELECT * INTO v_photo
+      FROM public.photobook_photo
+      WHERE photo_id = p_photo_id
+        AND session_id = p_session_id
+        AND deleted_at IS NULL;
+
+      IF NOT FOUND THEN
+        RAISE EXCEPTION USING ERRCODE = '22023',
+          MESSAGE = 'Cover photo must belong to the session';
+      END IF;
+
+      UPDATE public.photobook_session
+      SET cover_photo_id = p_photo_id, updated_at = now()
+      WHERE session_id = p_session_id
+      RETURNING * INTO v_session;
+    ELSE
+      UPDATE public.photobook_session
+      SET cover_photo_id = NULL, updated_at = now()
+      WHERE session_id = p_session_id
+      RETURNING * INTO v_session;
+    END IF;
+
+    INSERT INTO public.photobook_audit_log(actor_user_id, session_id, action, details)
+    VALUES (
+      p_actor_user_id,
+      p_session_id,
+      'session.cover_updated',
+      jsonb_build_object('cover_photo_id', v_session.cover_photo_id)
+    );
+
+    RETURN NEXT jsonb_build_object(
+      'session_id', v_session.session_id,
+      'cover_photo_id', v_session.cover_photo_id
+    );
+    RETURN;
+
+  ELSIF p_accion = 'public_get' THEN
+    RETURN QUERY
+    SELECT jsonb_build_object(
+      'title', s.title,
+      'description', s.description,
+      'cover_photo_id', p.photo_id,
+      'object_key', p.object_key,
+      'original_filename', p.original_filename,
+      'content_type', p.content_type
+    )
+    FROM public.photobook_access a
+    JOIN public.photobook_session s ON s.session_id = a.session_id
+    LEFT JOIN public.photobook_photo p
+      ON p.photo_id = s.cover_photo_id
+      AND p.session_id = s.session_id
+      AND p.deleted_at IS NULL
+    WHERE a.public_slug = p_public_slug
+      AND a.revoked_at IS NULL
+      AND (a.expires_at IS NULL OR a.expires_at > now())
+      AND s.status = 'Active';
+    RETURN;
+  END IF;
+
+  RAISE EXCEPTION USING ERRCODE = '22023', MESSAGE = 'Unknown cover action';
+END;
+$$;
+
+ALTER FUNCTION public.usp_photobook_cover(varchar, uuid, uuid, uuid, varchar)
+  OWNER TO photobook_owner;
+REVOKE ALL ON FUNCTION public.usp_photobook_cover(varchar, uuid, uuid, uuid, varchar)
+  FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.usp_photobook_cover(varchar, uuid, uuid, uuid, varchar)
+  TO ai_marketing_app;
+
+COMMIT;
