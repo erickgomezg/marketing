@@ -56,7 +56,7 @@ test('create rejects invalid titles and event dates before persistence', async (
   assert.equal(calls.some(([name]) => name === 'createSession'), false);
 });
 
-test('regenerate returns the new password once and preserves username', async () => {
+test('regenerate returns the new password once and preserves public link', async () => {
   const { service, calls } = createHarness();
   const result = await service.regenerateCredentials('admin-1', sampleSession.session_id);
   assert.equal(result.publicSlug, '1234567890123');
