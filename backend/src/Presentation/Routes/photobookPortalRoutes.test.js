@@ -89,3 +89,18 @@ test('login route rejects a malformed public slug before checking a password', a
   assert.equal(response.statusCode, 404);
   assert.equal(called, false);
 });
+
+test('public cover endpoint is available before portal authentication', async () => {
+  const router = createPhotobookPortalRoutes({
+    service: { async getPublicCover(slug) { return { title: 'Session', coverPhoto: null, slug }; } },
+    tokenService: { verify: () => null },
+  });
+  const layer = router.stack.find((item) => item.route?.path === '/:publicSlug/cover' && item.route.methods.get);
+  assert.ok(layer, 'public cover route should exist');
+  const handler = layer.route.stack.find((item) => item.method === 'get').handle;
+  const response = { headers: {}, set(name, value) { this.headers[name] = value; return this; }, json(value) { this.body = value; return this; }, status(value) { this.statusCode = value; return this; } };
+  await handler({ params: { publicSlug } }, response);
+  assert.equal(response.statusCode, undefined);
+  assert.equal(response.headers['Cache-Control'], 'no-store');
+  assert.equal(response.body.title, 'Session');
+});

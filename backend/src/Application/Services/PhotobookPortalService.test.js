@@ -9,6 +9,7 @@ function harness(access = null) {
     async loginFailure(username) { calls.push(['loginFailure', username]); },
     async loginSuccess(id) { calls.push(['loginSuccess', id]); },
     async listGallery() { return []; },
+    async getPublicCover() { return { title: 'Sample', object_key: 'cover.jpg', original_filename: 'cover.jpg', content_type: 'image/jpeg' }; },
   };
   const passwordHasher = {
     async verify(hash, password) { calls.push(['verify', hash, password]); return password === 'abc123def4'; },
@@ -37,4 +38,12 @@ test('invalid portal credentials return one generic error and record failure', a
   await assert.rejects(service.login('1234567890123', 'badpass0000'), { code: 'PHOTOBOOK_INVALID_CREDENTIALS' });
   assert.equal(calls.some(([name]) => name === 'dummy-hash'), true);
   assert.equal(calls.some(([name]) => name === 'loginFailure'), true);
+});
+
+test('public cover lookup returns only title and a short-lived signed cover URL', async () => {
+  const { service } = harness(null);
+  const result = await service.getPublicCover('1234567890123');
+  assert.equal(result.title, 'Sample');
+  assert.equal(result.coverPhoto.filename, 'cover.jpg');
+  assert.equal(result.coverPhoto.url, 'https://example.test/cover.jpg');
 });

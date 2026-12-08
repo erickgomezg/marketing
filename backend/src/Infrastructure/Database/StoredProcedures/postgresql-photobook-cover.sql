@@ -40,4 +40,22 @@ END; $$;
 ALTER FUNCTION public.usp_photobook_cover(varchar,uuid,uuid,uuid,varchar) OWNER TO photobook_owner;
 REVOKE ALL ON FUNCTION public.usp_photobook_cover(varchar,uuid,uuid,uuid,varchar) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.usp_photobook_cover(varchar,uuid,uuid,uuid,varchar) TO ai_marketing_app;
+
+-- Evita dejar una portada apuntando a una fotografía eliminada lógicamente.
+CREATE OR REPLACE FUNCTION public.trg_photobook_prevent_cover_delete()
+RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,pg_temp AS $
+BEGIN
+  IF NEW.deleted_at IS NOT NULL AND OLD.deleted_at IS NULL
+     AND EXISTS (SELECT 1 FROM public.photobook_session
+                 WHERE session_id=OLD.session_id AND cover_photo_id=OLD.photo_id) THEN
+    RAISE EXCEPTION USING ERRCODE='23503', MESSAGE='Select another cover before deleting this photo';
+  END IF;
+  RETURN NEW;
+END; $;
+ALTER FUNCTION public.trg_photobook_prevent_cover_delete() OWNER TO photobook_owner;
+DROP TRIGGER IF EXISTS photobook_prevent_cover_delete ON public.photobook_photo;
+CREATE TRIGGER photobook_prevent_cover_delete
+BEFORE UPDATE OF deleted_at ON public.photobook_photo
+FOR EACH ROW EXECUTE FUNCTION public.trg_photobook_prevent_cover_delete();
+
 COMMIT;

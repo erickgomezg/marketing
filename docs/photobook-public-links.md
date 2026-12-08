@@ -42,3 +42,12 @@
 ## Sesiones ya existentes
 
 La migración asigna un enlace numérico a cada acceso existente y conserva su hash actual. Como las contraseñas anteriores tenían un formato diferente, el portal nuevo exige 10 caracteres `a-z0-9`; por tanto, el administrador deberá usar **Regenerar contraseña** en cada sesión que quiera compartir bajo el nuevo formato. El enlace existente asignado por la migración permanece estable.
+
+
+## Portada de sesión
+
+La administración permite seleccionar una fotografía como portada desde el modal de fotografías y quitar esa selección. La referencia se guarda en `photobook_session.cover_photo_id`, con FK compuesta que impide asignar una foto de otra sesión. Un trigger impide eliminar lógicamente una fotografía mientras siga siendo portada; primero debe seleccionarse otra o quitar la portada.
+
+El portal consulta `GET /api/photobook/public/{publicSlug}/cover` antes del login. El endpoint sólo devuelve título y metadatos de portada, nunca el listado de fotos. La URL de portada se firma por 120 segundos. El resto de la galería sigue protegido por contraseña, cookie HttpOnly y JWT de portal.
+
+La migración aditiva `backend/src/Infrastructure/Database/StoredProcedures/postgresql-photobook-cover.sql` requiere respaldo y ejecución manual controlada; no se incorpora al inicializador automático. Debe aplicarse después de las migraciones Photobook de base y enlaces públicos.
