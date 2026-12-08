@@ -1,8 +1,21 @@
 import { randomInt } from 'node:crypto';
 
-const PASSWORD_ALPHABET = 'abcdefghijklmnopqrstuvwxyz0123456789';
+const PASSWORD_LETTERS = 'abcdefghijklmnopqrstuvwxyz';
+const PASSWORD_DIGITS = '0123456789';
+const PASSWORD_ALPHABET = PASSWORD_LETTERS + PASSWORD_DIGITS;
 const generatePublicSlug = () => String(randomInt(1, 10)) + Array.from({ length: 12 }, () => String(randomInt(0, 10))).join('');
-const generatePassword = () => Array.from({ length: 10 }, () => PASSWORD_ALPHABET[randomInt(PASSWORD_ALPHABET.length)]).join('');
+const generatePassword = () => {
+  const characters = [
+    PASSWORD_LETTERS[randomInt(PASSWORD_LETTERS.length)],
+    PASSWORD_DIGITS[randomInt(PASSWORD_DIGITS.length)],
+    ...Array.from({ length: 8 }, () => PASSWORD_ALPHABET[randomInt(PASSWORD_ALPHABET.length)]),
+  ];
+  for (let index = characters.length - 1; index > 0; index -= 1) {
+    const swapIndex = randomInt(index + 1);
+    [characters[index], characters[swapIndex]] = [characters[swapIndex], characters[index]];
+  }
+  return characters.join('');
+};
 
 const validDate = (value) => {
   if (value == null) return true;
