@@ -38,11 +38,21 @@ export function createPhotobookRoutes({ service, photoService, authenticate, req
     catch (error) { next(error); }
   });
 
-
   router.get('/sessions/:sessionId/photos', async (request, response, next) => {
     if (!uuidPattern.test(request.params.sessionId)) return response.status(400).json({ error: 'Identificador inválido.' });
     try { response.set('Cache-Control', 'no-store'); response.json(await photoService.listPhotos(request.auth.UserId, request.params.sessionId)); }
     catch (error) { next(error); }
+  });
+
+  router.patch('/sessions/:sessionId/photos/order', async (request, response, next) => {
+    if (!uuidPattern.test(request.params.sessionId)) return response.status(400).json({ error: 'Identificador inválido.' });
+    try {
+      const result = await photoService.reorderPhotos(
+        request.auth.UserId, request.params.sessionId, request.body?.photoIds,
+      );
+      response.set('Cache-Control', 'no-store');
+      response.json(result);
+    } catch (error) { next(error); }
   });
 
   router.post('/sessions/:sessionId/photos', express.raw({
@@ -71,6 +81,7 @@ export function createPhotobookRoutes({ service, photoService, authenticate, req
     if (error.code === 'INVALID_PHOTOBOOK_SESSION' || error.code === '22P02' || error.code === '22023') {
       return response.status(400).json({ error: 'Revisa los datos de la sesión.' });
     }
+    if (error.code === 'INVALID_PHOTO_ORDER') return response.status(400).json({ error: 'El orden de fotografías no es válido. Actualiza la galería e inténtalo de nuevo.' });
     if (error.status === 413 || error.type === 'entity.too.large') return response.status(413).json({ error: 'La fotografía supera el máximo de 20 MB.' });
     if (error.code === 'PHOTOBOOK_NOT_FOUND') return response.status(404).json({ error: 'Sesión, acceso o fotografía no encontrados.' });
     if (['INVALID_PHOTO_SIZE', 'INVALID_PHOTO_TYPE'].includes(error.code)) return response.status(400).json({ error: error.code === 'INVALID_PHOTO_SIZE' ? 'La fotografía supera el máximo de 20 MB o está vacía.' : 'Formato no permitido. Usa JPG, PNG o WebP.' });
