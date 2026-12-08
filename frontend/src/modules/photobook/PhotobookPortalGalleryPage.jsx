@@ -68,7 +68,8 @@ export default function PhotobookPortalGalleryPage() {
         </button>
         <div><span title={photo.filename}>{photo.filename}</span><a href={photo.url} download aria-label={`Descargar ${photo.filename}`} ><Download size={16} /></a></div>
       </article>)}</div></>}
-    <footer className="photobook-gallery-footer">AI Marketing Manager · Photobook privado</footer>
+    <footer className="photobook-gallery-footer">Hecho para conservar tus momentos especiales</footer>
+    </div>
 
     {activePhoto && <div className="photobook-lightbox" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) closeViewer(); }}>
       <section className="photobook-lightbox-dialog" role="dialog" aria-modal="true" aria-label="Visor de fotografías">
