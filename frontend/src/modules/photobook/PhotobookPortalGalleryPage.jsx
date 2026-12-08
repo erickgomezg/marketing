@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { BookImage, LogOut, Download, Image as ImageIcon } from 'lucide-react';
+import { BookImage, LogOut, Download, Image as ImageIcon, ChevronLeft, ChevronRight, X } from 'lucide-react';
 import './PhotobookPortal.css';
 
 export default function PhotobookPortalGalleryPage() {
   const [photos, setPhotos] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [activePhotoIndex, setActivePhotoIndex] = useState(null);
   const navigate = useNavigate();
 
   const load = useCallback(async () => {
@@ -19,20 +20,66 @@ export default function PhotobookPortalGalleryPage() {
 
   useEffect(() => { load().catch((cause) => setError(cause.message)).finally(() => setLoading(false)); }, [load]);
 
+  const closeViewer = useCallback(() => setActivePhotoIndex(null), []);
+  const showPreviousPhoto = useCallback(() => {
+    setActivePhotoIndex((current) => current === null ? null : (current - 1 + photos.length) % photos.length);
+  }, [photos.length]);
+  const showNextPhoto = useCallback(() => {
+    setActivePhotoIndex((current) => current === null ? null : (current + 1) % photos.length);
+  }, [photos.length]);
+
+  useEffect(() => {
+    if (activePhotoIndex === null) return undefined;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const handleKeyDown = (event) => {
+      if (event.key === 'Escape') closeViewer();
+      if (event.key === 'ArrowLeft') showPreviousPhoto();
+      if (event.key === 'ArrowRight') showNextPhoto();
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [activePhotoIndex, closeViewer, showNextPhoto, showPreviousPhoto]);
+
   const logout = async () => {
+    closeViewer();
     await fetch('/api/photobook/public/logout', { method: 'POST' }).catch(() => {});
     navigate('/photobook/login', { replace: true });
   };
+
+  const activePhoto = activePhotoIndex === null ? null : photos[activePhotoIndex];
 
   return <main className="photobook-gallery-screen">
     <header className="photobook-gallery-header"><div><span className="photobook-portal-brand"><BookImage size={20} /></span><div><span className="eyebrow">GALERÍA PRIVADA</span><h1>Tu Photobook</h1></div></div><button className="button-secondary" onClick={logout}><LogOut size={15} />Cerrar sesión</button></header>
     {error && <div className="inline-notice" role="alert">{error}<button onClick={() => setError('')}>Cerrar</button></div>}
     {loading ? <div className="page-loading">Preparando tus fotografías…</div> : photos.length === 0
       ? <section className="photobook-gallery-empty"><ImageIcon size={32} /><h2>Tu galería estará aquí</h2><p>Todavía no hay fotografías disponibles para esta sesión.</p></section>
-      : <><div className="photobook-gallery-intro"><h2>Tus fotografías</h2><p>{photos.length} {photos.length === 1 ? 'fotografía' : 'fotografías'}</p></div><div className="photobook-gallery-grid">{photos.map((photo) => <article className="photobook-gallery-photo" key={photo.photoId}>
-        <a href={photo.url} target="_blank" rel="noreferrer"><img src={photo.url} alt={photo.filename} loading="lazy" /></a>
-        <div><span title={photo.filename}>{photo.filename}</span><a href={photo.url} target="_blank" rel="noreferrer" download><Download size={16} /></a></div>
+      : <><div className="photobook-gallery-intro"><h2>Tus fotografías</h2><p>{photos.length} {photos.length === 1 ? 'fotografía' : 'fotografías'}</p></div><div className="photobook-gallery-grid">{photos.map((photo, index) => <article className="photobook-gallery-photo" key={photo.photoId}>
+        <button className="photobook-gallery-photo-open" type="button" onClick={() => setActivePhotoIndex(index)} aria-label={`Ver fotografía ${photo.filename}`}>
+          <img src={photo.url} alt={photo.filename} loading="lazy" />
+        </button>
+        <div><span title={photo.filename}>{photo.filename}</span><a href={photo.url} download aria-label={`Descargar ${photo.filename}}><Download size={16} /></a></div>
       </article>)}</div></>}
     <footer className="photobook-gallery-footer">AI Marketing Manager · Photobook privado</footer>
+
+    {activePhoto && <div className="photobook-lightbox" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) closeViewer(); }}>
+      <section className="photobook-lightbox-dialog" role="dialog" aria-modal="true" aria-label="Visor de fotografías">
+        <div className="photobook-lightbox-toolbar">
+          <div className="photobook-lightbox-caption"><span>{activePhoto.filename}</span><small>{activePhotoIndex + 1} / {photos.length}</small></div>
+          <div className="photobook-lightbox-actions">
+            <a href={activePhoto.url} download aria-label={`Descargar ${activePhoto.filename}`}><Download size={18} /></a>
+            <button type="button" onClick={closeViewer} aria-label="Cerrar visor"><X size={21} /></button>
+          </div>
+        </div>
+        <div className="photobook-lightbox-stage">
+          <button className="photobook-lightbox-nav photobook-lightbox-previous" type="button" onClick={showPreviousPhoto} aria-label="Fotografía anterior"><ChevronLeft size={28} /></button>
+          <img key={activePhoto.photoId} src={activePhoto.url} alt={activePhoto.filename} />
+          <button className="photobook-lightbox-nav photobook-lightbox-next" type="button" onClick={showNextPhoto} aria-label="Fotografía siguiente"><ChevronRight size={28} /></button>
+        </div>
+      </section>
+    </div>}
   </main>;
 }
