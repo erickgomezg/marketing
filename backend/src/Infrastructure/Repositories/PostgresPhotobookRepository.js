@@ -42,15 +42,15 @@ export class PostgresPhotobookRepository {
       null, values.passwordHash, values.expiresAt, null, 900, 5,
     ]));
   }
-  async lookupAccess(username) {
+  async lookupAccess(publicSlug) {
     return first(await executeFunction('usp_photobook_access', [
-      'authenticate_lookup', null, null, null, username, null, null, null, 900, 5,
+      'authenticate_lookup', null, null, null, publicSlug, null, null, null, 900, 5,
     ]));
   }
 
-  async loginFailure(username) {
+  async loginFailure(publicSlug) {
     await executeFunction('usp_photobook_access', [
-      'login_failure', null, null, null, username, null, null, null, 900, 5,
+      'login_failure', null, null, null, publicSlug, null, null, null, 900, 5,
     ]);
   }
 
