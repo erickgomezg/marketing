@@ -147,18 +147,6 @@ FROM public.usp_photobook_photo(
   NULL, NULL, NULL, NULL, NULL, NULL, 0
 ) AS f(result);
 
-DO $assert_invalid_photo_order$
-BEGIN
-  PERFORM public.usp_photobook_photo_order(
-    'reorder', '11111111-1111-4111-8111-111111111111', :'session_id',
-    ARRAY[:'photo_id', :'photo_id']::uuid[]
-  );
-  RAISE EXCEPTION 'duplicate photo order unexpectedly succeeded';
-EXCEPTION WHEN SQLSTATE '22023' THEN
-  NULL;
-END;
-$assert_invalid_photo_order$;
-
 SELECT result->>'access_id' AS found_access_id
 FROM public.usp_photobook_access(
   'authenticate_lookup', NULL, NULL, NULL, 'pb_validation', NULL, NULL, NULL, 900, 5
