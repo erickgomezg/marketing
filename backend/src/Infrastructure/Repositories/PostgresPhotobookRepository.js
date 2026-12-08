@@ -73,6 +73,12 @@ export class PostgresPhotobookRepository {
     ])).recordset;
   }
 
+  async reorderPhotos({ actorUserId, sessionId, photoIds }) {
+    return first(await executeFunction('usp_photobook_photo_order', [
+      'reorder', actorUserId, sessionId, photoIds,
+    ]));
+  }
+
   async deletePhoto(actorUserId, photoId) {
     return first(await executeFunction('usp_photobook_photo', [
       'delete', actorUserId, photoId, null, null, null, null, null, null, null, 0,
