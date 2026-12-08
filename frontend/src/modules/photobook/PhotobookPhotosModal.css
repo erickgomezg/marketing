@@ -42,3 +42,7 @@
 @media (prefers-reduced-motion: reduce) {
   .photobook-photo-item, .photobook-order-saving svg { transition: none; animation: none; }
 }
+
+.photobook-photo-item { position:relative; }
+.photobook-cover-badge { position:absolute; z-index:2; top:10px; left:10px; display:inline-flex; align-items:center; gap:5px; padding:6px 9px; border-radius:999px; color:#fff; background:rgba(39,115,245,.94); font-size:11px; font-weight:700; box-shadow:0 3px 12px rgba(0,0,0,.18); }
+.photobook-photo-caption .icon-button.is-cover { color:#2773f5; border-color:#2773f5; background:#eff6ff; }

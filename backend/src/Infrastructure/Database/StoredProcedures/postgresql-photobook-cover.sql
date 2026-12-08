@@ -53,6 +53,7 @@ BEGIN
   RETURN NEW;
 END; $;
 ALTER FUNCTION public.trg_photobook_prevent_cover_delete() OWNER TO photobook_owner;
+REVOKE ALL ON FUNCTION public.trg_photobook_prevent_cover_delete() FROM PUBLIC;
 DROP TRIGGER IF EXISTS photobook_prevent_cover_delete ON public.photobook_photo;
 CREATE TRIGGER photobook_prevent_cover_delete
 BEFORE UPDATE OF deleted_at ON public.photobook_photo
