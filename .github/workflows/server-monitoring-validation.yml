@@ -36,7 +36,9 @@ jobs:
         with:
           node-version: 22
       - name: Check monitoring agent syntax
-        run: node --check server-monitor/src/main.js
+        run: node --check server-monitor/src/main.js && node --check server-monitor/src/photobook-storage.js
+      - name: Test Photobook storage metrics
+        run: node --test server-monitor/photobook-storage.test.mjs
       - name: Smoke-test monitoring agent startup
         run: node --test server-monitor/server-smoke.test.mjs
       - name: Install backend dependencies
