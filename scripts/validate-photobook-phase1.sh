@@ -206,6 +206,10 @@ echo "[5/5] Ejecutando verificaciones de ownership, SECURITY DEFINER y privilegi
 docker exec -i "$CONTAINER" psql -v ON_ERROR_STOP=1 -U app_user -d photobook_validation \
   < "$SQL_DIR/validate-photobook-security.sql"
 
+
+docker exec -i "$CONTAINER" psql -v ON_ERROR_STOP=1 -U app_user -d photobook_validation \
+  < "$SQL_DIR/validate-photobook-public-links.sql"
+
 docker exec -i "$CONTAINER" psql -v ON_ERROR_STOP=1 -U app_user -d photobook_validation <<'SQL'
 SET ROLE ai_marketing_app;
 SELECT count(*) AS session_rows
