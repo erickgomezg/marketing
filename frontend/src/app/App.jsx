@@ -57,6 +57,7 @@ export default function App() {
     }
   }, []);
   useEffect(() => {
+    if (window.location.hostname === 'pb.jlcreativestudio.agency') return;
     fetch('/api/access/me').then((response) => response.ok ? response.json() : Promise.reject())
       .then((profile) => { setUser(profile); setStatus('authenticated'); })
       .catch(() => setStatus('anonymous'));
