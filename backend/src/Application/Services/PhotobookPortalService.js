@@ -3,23 +3,21 @@ export class PhotobookPortalService {
     Object.assign(this, { repository, passwordHasher, tokenService, storage });
   }
 
-  async login(username, password) {
-    const normalizedUsername = typeof username === 'string' ? username.trim().slice(0, 80) : '';
-    const validPassword = typeof password === 'string' && password.length >= 1 && password.length <= 256;
-    const candidatePassword = typeof password === 'string' && password.length <= 256 ? password : 'invalid-password';
-    const access = normalizedUsername
-      ? await this.repository.lookupAccess(normalizedUsername)
-      : null;
+  async login(publicSlug, password) {
+    const validSlug = typeof publicSlug === 'string' && /^\\d{13}$/.test(publicSlug);
+    const validPassword = typeof password === 'string' && /^[a-z0-9]{10}$/.test(password);
+    const candidatePassword = typeof password === 'string' && password.length <= 256 ? password : 'invalidpass';
+    const access = validSlug ? await this.repository.lookupAccess(publicSlug) : null;
     const verified = access
       ? await this.passwordHasher.verify(access.password_hash, candidatePassword)
       : (await this.passwordHasher.hash(candidatePassword), false);
     if (!access || !validPassword || !verified) {
-      if (normalizedUsername) await this.repository.loginFailure(normalizedUsername);
+      if (validSlug) await this.repository.loginFailure(publicSlug);
       throw Object.assign(new Error('Invalid credentials'), { code: 'PHOTOBOOK_INVALID_CREDENTIALS' });
     }
     await this.repository.loginSuccess(access.access_id);
     const token = this.tokenService.issue({
-      accessId: access.access_id, sessionId: access.session_id, version: access.credential_version,
+      accessId: access.access_id, sessionId: access.session_id, version: access.credential_version, publicSlug,
     });
     return { token, expiresIn: this.tokenService.lifetimeSeconds() };
   }
