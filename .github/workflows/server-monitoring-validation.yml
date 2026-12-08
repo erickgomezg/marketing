@@ -37,6 +37,8 @@ jobs:
           node-version: 22
       - name: Check monitoring agent syntax
         run: node --check server-monitor/src/main.js
+      - name: Smoke-test monitoring agent startup
+        run: node --test server-monitor/server-smoke.test.mjs
       - name: Install backend dependencies
         working-directory: backend
         run: npm install --no-audit --no-fund
