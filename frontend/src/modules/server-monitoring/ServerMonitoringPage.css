@@ -10,3 +10,7 @@
 .server-spin { animation: server-spin .8s linear infinite; }
 @keyframes server-spin { to { transform: rotate(360deg); } }
 @media (max-width: 575.98px) { .server-monitoring-page { padding-inline: .25rem; } .server-containers-table { min-width: 520px; } }
+
+.server-photobook-storage-card { border-radius: 1rem; }
+.server-storage-progress { height: 10px; border-radius: 99px; background: #edf0f4; }
+.server-storage-progress .progress-bar { border-radius: 99px; transition: width .35s ease; }
