@@ -62,7 +62,7 @@ export default function PhotobookPortalGalleryPage() {
         <button className="photobook-gallery-photo-open" type="button" onClick={() => setActivePhotoIndex(index)} aria-label={`Ver fotografía ${photo.filename}`}>
           <img src={photo.url} alt={photo.filename} loading="lazy" />
         </button>
-        <div><span title={photo.filename}>{photo.filename}</span><a href={photo.url} download aria-label={`Descargar ${photo.filename}}><Download size={16} /></a></div>
+        <div><span title={photo.filename}>{photo.filename}</span><a href={photo.url} download aria-label={`Descargar ${photo.filename}`} ><Download size={16} /></a></div>
       </article>)}</div></>}
     <footer className="photobook-gallery-footer">AI Marketing Manager · Photobook privado</footer>
 
