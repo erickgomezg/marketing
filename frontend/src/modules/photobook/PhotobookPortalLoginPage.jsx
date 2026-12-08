@@ -61,9 +61,8 @@ export default function PhotobookPortalLoginPage() {
       <div className="photobook-welcome-overlay" />
       <div className="container photobook-welcome-content">
         <section className="photobook-welcome-copy">
-          <span className="photobook-welcome-kicker">UNA EXPERIENCIA PARA RECORDAR</span>
+          <span className="photobook-welcome-kicker">{sessionDescription || 'UNA EXPERIENCIA PARA RECORDAR'}</span>
           <h1>{sessionTitle}</h1>
-          {sessionDescription && <p className="photobook-welcome-description">{sessionDescription}</p>}
 
           <form className="photobook-welcome-form" onSubmit={submit}>
             <label className="visually-hidden" htmlFor="photobook-access-password">Contraseña de acceso</label>
