@@ -60,6 +60,10 @@ echo "[3/5] Aplicando el modelo Photobook..."
 docker exec -i "$CONTAINER" psql -v ON_ERROR_STOP=1 -U app_user -d photobook_validation \
   < "$SQL_DIR/postgresql-photobook.sql"
 
+echo "[3b/5] Aplicando migración aditiva de ordenamiento de fotografías..."
+docker exec -i "$CONTAINER" psql -v ON_ERROR_STOP=1 -U app_user -d photobook_validation \\
+  < "$SQL_DIR/postgresql-photobook-reorder.sql"
+
 echo "[4/5] Simulando los grants generales actuales y la excepción Photobook del inicializador..."
 docker exec -i "$CONTAINER" psql -v ON_ERROR_STOP=1 -U app_user -d photobook_validation <<'SQL'
 GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO ai_marketing_app;
@@ -72,12 +76,12 @@ REVOKE ALL ON public.photobook_session, public.photobook_access,
 REVOKE EXECUTE ON FUNCTION public.usp_photobook_session(varchar, uuid, uuid, varchar, text, date, varchar, varchar, varchar, boolean, boolean) FROM PUBLIC, ai_marketing_app;
 REVOKE EXECUTE ON FUNCTION public.usp_photobook_access(varchar, uuid, uuid, uuid, varchar, varchar, timestamptz, integer, integer, integer) FROM PUBLIC, ai_marketing_app;
 REVOKE EXECUTE ON FUNCTION public.usp_photobook_photo(varchar, uuid, uuid, uuid, varchar, varchar, varchar, bigint, integer, integer, integer) FROM PUBLIC, ai_marketing_app;
-REVOKE EXECUTE ON FUNCTION public.usp_photobook_gallery(varchar, uuid, uuid, integer, uuid) FROM PUBLIC, ai_marketing_app;
+REVOKE EXECUTE ON FUNCTION public.usp_photobook_gallery(varchar, uuid, uuid, integer, uuid) FROM PUBLIC, ai_marketing_app;\nREVOKE EXECUTE ON FUNCTION public.usp_photobook_photo_order(varchar, uuid, uuid, uuid[]) FROM PUBLIC, ai_marketing_app;
 
 GRANT EXECUTE ON FUNCTION public.usp_photobook_session(varchar, uuid, uuid, varchar, text, date, varchar, varchar, varchar, boolean, boolean) TO ai_marketing_app;
 GRANT EXECUTE ON FUNCTION public.usp_photobook_access(varchar, uuid, uuid, uuid, varchar, varchar, timestamptz, integer, integer, integer) TO ai_marketing_app;
 GRANT EXECUTE ON FUNCTION public.usp_photobook_photo(varchar, uuid, uuid, uuid, varchar, varchar, varchar, bigint, integer, integer, integer) TO ai_marketing_app;
-GRANT EXECUTE ON FUNCTION public.usp_photobook_gallery(varchar, uuid, uuid, integer, uuid) TO ai_marketing_app;
+GRANT EXECUTE ON FUNCTION public.usp_photobook_gallery(varchar, uuid, uuid, integer, uuid) TO ai_marketing_app;\nGRANT EXECUTE ON FUNCTION public.usp_photobook_photo_order(varchar, uuid, uuid, uuid[]) TO ai_marketing_app;
 SQL
 
 echo "[4b/5] Ejecutando el ciclo administrativo, portal y auditoría como runtime..."
@@ -101,12 +105,30 @@ FROM public.usp_photobook_session(
 ) AS f(result)
 \gset
 
-SELECT result->>'photo_id' AS photo_id
-FROM public.usp_photobook_photo(
+SELECT result->>'photo_id' AS photo_id\nFROM public.usp_photobook_photo(
   'create', '11111111-1111-4111-8111-111111111111', NULL, :'session_id',
   'photobook/validation.png', 'validation.png', 'image/png', 128, NULL, NULL, 0
 ) AS f(result)
 \gset
+
+SELECT result->>'photo_id' AS photo_id_2
+FROM public.usp_photobook_photo(
+  'create', '11111111-1111-4111-8111-111111111111', NULL, :'session_id',
+  'photobook/validation-2.png', 'validation-2.png', 'image/png', 128, NULL, NULL, 0
+) AS f(result)
+\gset
+
+SELECT * FROM public.usp_photobook_photo_order(
+  'reorder', '11111111-1111-4111-8111-111111111111', :'session_id',
+  ARRAY[:'photo_id_2', :'photo_id']::uuid[]
+);
+
+SELECT 1 / CASE WHEN array_agg(result->>'photo_id' ORDER BY (result->>'sort_order')::integer)
+  = ARRAY[:'photo_id_2', :'photo_id']::text[] THEN 1 ELSE 0 END AS photo_order_assertion
+FROM public.usp_photobook_photo(
+  'list', '11111111-1111-4111-8111-111111111111', NULL, :'session_id',
+  NULL, NULL, NULL, NULL, NULL, NULL, 0
+) AS f(result);
 
 SELECT result->>'access_id' AS found_access_id
 FROM public.usp_photobook_access(
@@ -114,7 +136,7 @@ FROM public.usp_photobook_access(
 ) AS f(result)
 \gset
 
-SELECT 1 / CASE WHEN count(*) = 1 THEN 1 ELSE 0 END AS gallery_list_assertion
+SELECT 1 / CASE WHEN count(*) = 2 THEN 1 ELSE 0 END AS gallery_list_assertion
 FROM public.usp_photobook_gallery('list', :'found_access_id', :'session_id', 1, NULL);
 
 SELECT 1 / CASE WHEN count(*) = 1 THEN 1 ELSE 0 END AS gallery_photo_assertion
@@ -150,7 +172,7 @@ BEGIN
 END;
 $assert_hash_redaction$;
 
-SELECT 1 / CASE WHEN count(*) >= 6 THEN 1 ELSE 0 END AS audit_trail_assertion
+SELECT 1 / CASE WHEN count(*) >= 7 THEN 1 ELSE 0 END AS audit_trail_assertion
 FROM public.photobook_audit_log
 WHERE session_id = :'session_id';
 SQL
