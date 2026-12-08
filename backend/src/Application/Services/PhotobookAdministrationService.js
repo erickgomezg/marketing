@@ -116,6 +116,7 @@ export class PhotobookAdministrationService {
       description: session.description,
       eventDate: session.event_date,
       status: session.status,
+      coverPhotoId: session.cover_photo_id || null,
       createdAt: session.created_at,
       updatedAt: session.updated_at,
     };

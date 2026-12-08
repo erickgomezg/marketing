@@ -22,6 +22,14 @@ export class PhotobookPortalService {
     return { token, expiresIn: this.tokenService.lifetimeSeconds() };
   }
 
+  async getPublicCover(publicSlug) {
+    const cover = await this.repository.getPublicCover(publicSlug);
+    if (!cover) throw Object.assign(new Error('Gallery not found'), { code: 'PHOTOBOOK_NOT_FOUND' });
+    return { title: cover.title, coverPhoto: cover.object_key ? {
+      filename: cover.original_filename, contentType: cover.content_type,
+      url: await this.storage.presignedGet(cover.object_key, 120),
+    } : null };
+  }
   async listGallery(claims) {
     const rows = await this.repository.listGallery(claims);
     return Promise.all(rows.map(async (photo) => ({

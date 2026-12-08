@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { ImagePlus, Trash2, X, ExternalLink, GripVertical, ArrowUp, ArrowDown, LoaderCircle } from 'lucide-react';
+import { ImagePlus, Trash2, X, ExternalLink, GripVertical, ArrowUp, ArrowDown, LoaderCircle, Star } from 'lucide-react';
 import { Card } from '../../components/common/UI.jsx';
 import './PhotobookPhotosModal.css';
 
@@ -10,6 +10,8 @@ export default function PhotobookPhotosModal({ session, onClose, readOnly = fals
   const [savingOrder, setSavingOrder] = useState(false);
   const [draggedPhotoId, setDraggedPhotoId] = useState(null);
   const [notice, setNotice] = useState('');
+  const [coverPhotoId, setCoverPhotoId] = useState(session.coverPhotoId || null);
+  const [savingCover, setSavingCover] = useState(false);
 
   const load = useCallback(async () => {
     const response = await fetch(`/api/photobook/sessions/${session.sessionId}/photos`);
@@ -101,6 +103,17 @@ export default function PhotobookPhotosModal({ session, onClose, readOnly = fals
     finally { setUploading(false); }
   };
 
+  const setCover = async (photoId) => {
+    if (savingCover || readOnly) return;
+    setSavingCover(true); setNotice('');
+    try {
+      const response = await fetch(`/api/photobook/sessions/${session.sessionId}/cover`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ photoId }) });
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(body.error || 'No se pudo guardar la portada.');
+      setCoverPhotoId(body.coverPhotoId);
+      setNotice(photoId ? 'Portada de sesión actualizada.' : 'Portada eliminada.');
+    } catch (error) { setNotice(error.message); } finally { setSavingCover(false); }
+  };
   const remove = async (photo) => {
     if (!window.confirm(`¿Eliminar la fotografía "${photo.originalFilename}"?`)) return;
     try {
@@ -143,10 +156,12 @@ export default function PhotobookPhotosModal({ session, onClose, readOnly = fals
           onDragEnd={() => setDraggedPhotoId(null)}
         >
           {!readOnly && <div className="photobook-photo-drag-handle" aria-hidden="true"><GripVertical size={16} /><span>{index + 1}</span></div>}
+          {coverPhotoId === photo.photoId && <span className="photobook-cover-badge"><Star size={13} fill="currentColor" /> Portada</span>}
           <img src={photo.url} alt={photo.originalFilename} loading="lazy" draggable="false" />
           <div className="photobook-photo-caption"><span title={photo.originalFilename}>{photo.originalFilename}</span><div>
             <button className="icon-button" onClick={() => movePhoto(photo.photoId, -1)} disabled={readOnly || savingOrder || index === 0} aria-label={`Mover ${photo.originalFilename} hacia arriba`} title="Mover hacia arriba"><ArrowUp size={15} /></button>
             <button className="icon-button" onClick={() => movePhoto(photo.photoId, 1)} disabled={readOnly || savingOrder || index === photos.length - 1} aria-label={`Mover ${photo.originalFilename} hacia abajo`} title="Mover hacia abajo"><ArrowDown size={15} /></button>
+            {!readOnly && <button className={`icon-button${coverPhotoId === photo.photoId ? ' is-cover' : ''}`} onClick={() => setCover(coverPhotoId === photo.photoId ? null : photo.photoId)} disabled={savingCover} aria-label={coverPhotoId === photo.photoId ? 'Quitar portada' : 'Elegir como portada'} title={coverPhotoId === photo.photoId ? 'Quitar portada' : 'Elegir como portada'}><Star size={15} fill={coverPhotoId === photo.photoId ? 'currentColor' : 'none'} /></button>}
             <a className="icon-button" href={photo.url} target="_blank" rel="noreferrer" aria-label="Abrir fotografía"><ExternalLink size={15} /></a>
             {!readOnly && <button className="icon-button danger" onClick={() => remove(photo)} aria-label="Eliminar fotografía"><Trash2 size={15} /></button>}
           </div></div>

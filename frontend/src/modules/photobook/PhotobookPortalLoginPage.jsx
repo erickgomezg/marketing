@@ -1,15 +1,26 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { BookImage, Eye, EyeOff } from 'lucide-react';
 import './PhotobookPortal.css';
 
 export default function PhotobookPortalLoginPage() {
   const [password, setPassword] = useState('');
+  const [cover, setCover] = useState(null);
+  const [sessionTitle, setSessionTitle] = useState('Tu Photobook');
   const [showPassword, setShowPassword] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const { publicSlug } = useParams();
   const navigate = useNavigate();
+  useEffect(() => {
+    let active = true;
+    fetch(`/api/photobook/public/${publicSlug}/cover`).then(async (response) => {
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(body.error || 'Galería no disponible.');
+      if (active) { setCover(body.coverPhoto || null); setSessionTitle(body.title || 'Tu Photobook'); }
+    }).catch(() => { if (active) setCover(null); });
+    return () => { active = false; };
+  }, [publicSlug]);
 
   const submit = async (event) => {
     event.preventDefault(); setBusy(true); setError('');
@@ -27,9 +38,10 @@ export default function PhotobookPortalLoginPage() {
 
   return <main className="photobook-portal-screen">
     <section className="photobook-portal-login">
+      {cover?.url && <div className="photobook-login-cover"><img src={cover.url} alt={`Portada de ${sessionTitle}`} /></div>}
       <span className="photobook-portal-brand"><BookImage size={22} /></span>
       <span className="eyebrow">GALERÍA PRIVADA</span>
-      <h1>Tu Photobook</h1>
+      <h1>{sessionTitle}</h1>
       <p>Ingresa la contraseña que te compartió tu fotógrafo para ver tus fotografías.</p>
       {error && <div className="inline-notice" role="alert">{error}</div>}
       <form className="user-form" onSubmit={submit}>

@@ -104,6 +104,11 @@ export class PhotobookPhotoService {
     }
   }
 
+  async setCoverPhoto(actorUserId, sessionId, photoId) {
+    const result = await this.repository.setCoverPhoto({ actorUserId, sessionId, photoId });
+    if (!result) throw Object.assign(new Error('Session or photo not found'), { code: 'PHOTOBOOK_NOT_FOUND' });
+    return { sessionId: result.session_id, coverPhotoId: result.cover_photo_id || null };
+  }
   async deletePhoto(actorUserId, photoId) {
     const photo = await this.repository.deletePhoto(actorUserId, photoId);
     if (!photo) throw Object.assign(new Error('Photo not found'), { code: 'PHOTOBOOK_NOT_FOUND' });

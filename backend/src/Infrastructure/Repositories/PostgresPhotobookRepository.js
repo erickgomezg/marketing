@@ -85,6 +85,12 @@ export class PostgresPhotobookRepository {
     ]));
   }
 
+  async setCoverPhoto({ actorUserId, sessionId, photoId }) {
+    return first(await executeFunction('usp_photobook_cover', [photoId ? 'set' : 'clear', actorUserId, sessionId, photoId, null]));
+  }
+  async getPublicCover(publicSlug) {
+    return first(await executeFunction('usp_photobook_cover', ['public_get', null, null, null, publicSlug]));
+  }
   async listGallery(claims) {
     return (await executeFunction('usp_photobook_gallery', [
       'list', claims.accessId, claims.sessionId, claims.version, null,

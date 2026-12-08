@@ -38,6 +38,15 @@ export function createPhotobookRoutes({ service, photoService, authenticate, req
     catch (error) { next(error); }
   });
 
+  router.put('/sessions/:sessionId/cover', async (request, response, next) => {
+    if (!uuidPattern.test(request.params.sessionId)) return response.status(400).json({ error: 'Identificador inválido.' });
+    const photoId = request.body?.photoId ?? null;
+    if (photoId !== null && (typeof photoId !== 'string' || !uuidPattern.test(photoId))) return response.status(400).json({ error: 'Fotografía de portada no válida.' });
+    try {
+      response.set('Cache-Control', 'no-store');
+      response.json(await photoService.setCoverPhoto(request.auth.UserId, request.params.sessionId, photoId));
+    } catch (error) { next(error); }
+  });
   router.get('/sessions/:sessionId/photos', async (request, response, next) => {
     if (!uuidPattern.test(request.params.sessionId)) return response.status(400).json({ error: 'Identificador inválido.' });
     try { response.set('Cache-Control', 'no-store'); response.json(await photoService.listPhotos(request.auth.UserId, request.params.sessionId)); }

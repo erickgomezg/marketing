@@ -8,6 +8,12 @@ const cookiePath = (publicSlug) => `/api/photobook/public/${publicSlug}`;
 export function createPhotobookPortalRoutes({ service, tokenService }) {
   const router = Router();
 
+  router.get('/:publicSlug/cover', async (request, response) => {
+    const { publicSlug } = request.params;
+    if (!publicSlugPattern.test(publicSlug)) return response.status(404).json({ error: 'Enlace de galería no válido.' });
+    try { response.set('Cache-Control', 'no-store'); return response.json(await service.getPublicCover(publicSlug)); }
+    catch (error) { const status = error.code === 'PHOTOBOOK_NOT_FOUND' ? 404 : error.status || 503; return response.status(status).json({ error: status === 404 ? 'La galería no está disponible.' : 'No fue posible cargar la portada.' }); }
+  });
   router.post('/:publicSlug/login', async (request, response) => {
     const { publicSlug } = request.params;
     if (!publicSlugPattern.test(publicSlug)) return response.status(404).json({ error: 'Enlace de galería no válido.' });
