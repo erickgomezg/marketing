@@ -230,3 +230,27 @@ La POC usa un motor Canvas temporal para probar la experiencia y el límite del 
 - No se crearon tablas, Stored Procedures ni endpoints.
 - No se modificó Photobook.
 - No se desplegó ni se ejecutó ninguna operación en producción.
+
+
+## 12. Iteración 0.2 — biblioteca inicial de presets
+
+**Estado:** implementada en frontend sobre `dev`; pendiente validación de CI y prueba funcional antes de autorizar producción.
+
+Incluye:
+- Biblioteca con ocho presets fotográficos iniciales: Natural, Golden Warm, Soft Portrait, Cinematic, Vivid, Matte, Black & White y Fade.
+- Búsqueda por nombre/descripción y filtros por categoría.
+- Aplicación de presets sobre brillo, contraste y saturación mediante un esquema neutral `schemaVersion: 1`.
+- Aplicar un preset reemplaza los tres parámetros soportados, pero el usuario puede seguir ajustándolos sin alterar el preset original.
+- Guardar un preset personalizado con nombre y descripción.
+- Eliminar presets personalizados guardados localmente.
+- Validación de esquema y límites de parámetros entre 0 y 200.
+- Persistencia provisional mediante `localStorage` del navegador.
+
+**Limitaciones explícitas de esta iteración:**
+- Los presets personalizados son privados del navegador/perfil local; no se sincronizan entre dispositivos ni usuarios.
+- No hay todavía API, PostgreSQL, Stored Procedures, favoritos sincronizados, permisos de equipo ni catálogo oficial administrado.
+- Las miniaturas son muestras gráficas de estilo, no una simulación exacta del resultado aplicado a la fotografía.
+- Los ocho presets iniciales son recetas de los tres parámetros que el Canvas actual soporta; no incluyen temperatura, exposición, luces, sombras, curvas ni efectos avanzados.
+- No se integra Filerobot en esta iteración. Se conserva el motor Canvas validado mientras se realiza el spike de compatibilidad por separado.
+
+La persistencia local es una etapa de experiencia de usuario y no debe presentarse como la biblioteca multiusuario de producción definida en el modelo de dominio. La siguiente fase de backend deberá implementar autorización JWT/RBAC y Stored Procedures por entidad antes de habilitar ámbitos `team` o `studio`.
