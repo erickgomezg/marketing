@@ -42,6 +42,7 @@ BEGIN
   END IF;
 
   IF p_accion = 'create' THEN
+    LOCK TABLE public.photobook_photo IN SHARE ROW EXCLUSIVE MODE;
     IF p_object_key IS NULL OR p_original_filename IS NULL OR p_content_type IS NULL
        OR p_size_bytes IS NULL OR p_size_bytes <= 0
        OR NOT EXISTS (SELECT 1 FROM public.photobook_session WHERE session_id = p_session_id AND status <> 'Archived') THEN
