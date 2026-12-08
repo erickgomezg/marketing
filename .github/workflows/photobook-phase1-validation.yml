@@ -14,6 +14,7 @@ on:
       - 'backend/src/Infrastructure/Security/PhotobookPortalTokenService.js'
       - 'backend/src/Infrastructure/Security/PhotobookPortalTokenService.test.js'
       - 'backend/src/Presentation/Routes/photobookPortalRoutes.js'
+      - 'backend/src/Presentation/Routes/photobookPortalRoutes.test.js'
       - 'backend/src/Infrastructure/Storage/photobookMinio.js'
       - 'frontend/src/modules/photobook/**'
       - 'frontend/src/app/App.jsx'
@@ -51,6 +52,7 @@ jobs:
           node --check backend/src/Infrastructure/Repositories/PostgresPhotobookRepository.js
           node --check backend/src/Presentation/Routes/photobookRoutes.js
           node --check backend/src/Presentation/Routes/photobookPortalRoutes.js
+          node --check backend/src/Presentation/Routes/photobookPortalRoutes.test.js
           node --check backend/src/Application/Services/PhotobookPhotoService.js
           node --check backend/src/Application/Services/PhotobookPortalService.js
           node --check backend/src/Infrastructure/Security/PhotobookPortalTokenService.js
