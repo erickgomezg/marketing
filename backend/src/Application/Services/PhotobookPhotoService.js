@@ -2,6 +2,8 @@ import { randomBytes } from 'node:crypto';
 import { basename, extname } from 'node:path';
 
 const MAX_PHOTO_BYTES = 20 * 1024 * 1024;
+const MAX_REORDER_PHOTOS = 1000;
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const allowed = new Map([
   ['image/jpeg', new Set(['.jpg', '.jpeg'])],
   ['image/png', new Set(['.png'])],
@@ -31,7 +33,7 @@ function sniffImage(buffer) {
 function safeFilename(value, contentType) {
   const fallback = contentType === 'image/jpeg' ? 'photo.jpg' : contentType === 'image/png' ? 'photo.png' : 'photo.webp';
   const normalized = String(value || fallback).split(String.fromCharCode(92)).join('/');
-  const name = basename(normalized).replace(/[\u0000-\u001f\u007f]/g, '').trim();
+  const name = basename(normalized).replace(/[\\u0000-\\u001f\\u007f]/g, '').trim();
   return (name || fallback).slice(0, 255);
 }
 
@@ -52,6 +54,20 @@ export class PhotobookPhotoService {
       createdAt: photo.created_at,
       url: await this.storage.presignedGet(photo.object_key, 300),
     })));
+  }
+
+  async reorderPhotos(actorUserId, sessionId, photoIds) {
+    if (!Array.isArray(photoIds) || photoIds.length > MAX_REORDER_PHOTOS ||
+        photoIds.some((id) => typeof id !== 'string' || !UUID_PATTERN.test(id)) ||
+        new Set(photoIds).size !== photoIds.length) {
+      throw Object.assign(new Error('Invalid photo order'), { code: 'INVALID_PHOTO_ORDER' });
+    }
+    if (photoIds.length === 0) {
+      throw Object.assign(new Error('Photo order cannot be empty'), { code: 'INVALID_PHOTO_ORDER' });
+    }
+    const result = await this.repository.reorderPhotos({ actorUserId, sessionId, photoIds });
+    if (!result) throw Object.assign(new Error('Photo order could not be saved'), { code: 'PHOTOBOOK_NOT_FOUND' });
+    return { reordered: true, photoCount: photoIds.length };
   }
 
   async uploadPhoto(actorUserId, sessionId, { buffer, contentType, filename }) {
