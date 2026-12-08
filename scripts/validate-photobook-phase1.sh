@@ -65,7 +65,7 @@ docker exec -i "$CONTAINER" psql -v ON_ERROR_STOP=1 -U app_user -d photobook_val
   < "$SQL_DIR/postgresql-photobook-reorder.sql"
 
 echo "[3c/5] Aplicando migración de enlaces públicos y contraseña corta..."
-docker exec -i "$CONTAINER" psql -v ON_ERROR_STOP=1 -U app_user -d photobook_validation \\
+docker exec -i "$CONTAINER" psql -v ON_ERROR_STOP=1 -U app_user -d photobook_validation \
   < "$SQL_DIR/postgresql-photobook-public-links.sql"
 
 echo "[4/5] Simulando los grants generales actuales y la excepción Photobook del inicializador..."
