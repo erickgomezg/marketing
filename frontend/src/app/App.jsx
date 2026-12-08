@@ -15,6 +15,7 @@ const UsersPage = lazy(() => import('../modules/users/UsersPage.jsx'));
 const PhotobookPage = lazy(() => import('../modules/photobook/PhotobookPage.jsx'));
 const PhotobookPortalLoginPage = lazy(() => import('../modules/photobook/PhotobookPortalLoginPage.jsx'));
 const PhotobookPortalGalleryPage = lazy(() => import('../modules/photobook/PhotobookPortalGalleryPage.jsx'));
+const PhotoEditorPage = lazy(() => import('../modules/photo-editor/PhotoEditorPage.jsx'));
 const SettingsPage = lazy(() => import('../modules/settings/SettingsPage.jsx'));
 const ServerMonitoringPage = lazy(() => import('../modules/server-monitoring/ServerMonitoringPage.jsx'));
 
@@ -90,6 +91,7 @@ export default function App() {
           <Route path="/connections" element={<ConnectionsPage />} />
           <Route path="/users" element={<UsersPage />} />
           <Route path="/photobook" element={<PhotobookPage />} />
+          <Route path="/photo-editor" element={<PhotoEditorPage />} />
           <Route path="/settings" element={<SettingsPage />} />
           <Route path="/server-monitoring" element={<ServerMonitoringPage />} />
           <Route path="*" element={<Navigate to="/" replace />} />
