@@ -61,7 +61,7 @@ docker exec -i "$CONTAINER" psql -v ON_ERROR_STOP=1 -U app_user -d photobook_val
   < "$SQL_DIR/postgresql-photobook.sql"
 
 echo "[3b/5] Aplicando migración aditiva de ordenamiento de fotografías..."
-docker exec -i "$CONTAINER" psql -v ON_ERROR_STOP=1 -U app_user -d photobook_validation \\
+docker exec -i "$CONTAINER" psql -v ON_ERROR_STOP=1 -U app_user -d photobook_validation \
   < "$SQL_DIR/postgresql-photobook-reorder.sql"
 
 echo "[4/5] Simulando los grants generales actuales y la excepción Photobook del inicializador..."
@@ -76,12 +76,14 @@ REVOKE ALL ON public.photobook_session, public.photobook_access,
 REVOKE EXECUTE ON FUNCTION public.usp_photobook_session(varchar, uuid, uuid, varchar, text, date, varchar, varchar, varchar, boolean, boolean) FROM PUBLIC, ai_marketing_app;
 REVOKE EXECUTE ON FUNCTION public.usp_photobook_access(varchar, uuid, uuid, uuid, varchar, varchar, timestamptz, integer, integer, integer) FROM PUBLIC, ai_marketing_app;
 REVOKE EXECUTE ON FUNCTION public.usp_photobook_photo(varchar, uuid, uuid, uuid, varchar, varchar, varchar, bigint, integer, integer, integer) FROM PUBLIC, ai_marketing_app;
-REVOKE EXECUTE ON FUNCTION public.usp_photobook_gallery(varchar, uuid, uuid, integer, uuid) FROM PUBLIC, ai_marketing_app;\nREVOKE EXECUTE ON FUNCTION public.usp_photobook_photo_order(varchar, uuid, uuid, uuid[]) FROM PUBLIC, ai_marketing_app;
+REVOKE EXECUTE ON FUNCTION public.usp_photobook_gallery(varchar, uuid, uuid, integer, uuid) FROM PUBLIC, ai_marketing_app;
+REVOKE EXECUTE ON FUNCTION public.usp_photobook_photo_order(varchar, uuid, uuid, uuid[]) FROM PUBLIC, ai_marketing_app;
 
 GRANT EXECUTE ON FUNCTION public.usp_photobook_session(varchar, uuid, uuid, varchar, text, date, varchar, varchar, varchar, boolean, boolean) TO ai_marketing_app;
 GRANT EXECUTE ON FUNCTION public.usp_photobook_access(varchar, uuid, uuid, uuid, varchar, varchar, timestamptz, integer, integer, integer) TO ai_marketing_app;
 GRANT EXECUTE ON FUNCTION public.usp_photobook_photo(varchar, uuid, uuid, uuid, varchar, varchar, varchar, bigint, integer, integer, integer) TO ai_marketing_app;
-GRANT EXECUTE ON FUNCTION public.usp_photobook_gallery(varchar, uuid, uuid, integer, uuid) TO ai_marketing_app;\nGRANT EXECUTE ON FUNCTION public.usp_photobook_photo_order(varchar, uuid, uuid, uuid[]) TO ai_marketing_app;
+GRANT EXECUTE ON FUNCTION public.usp_photobook_gallery(varchar, uuid, uuid, integer, uuid) TO ai_marketing_app;
+GRANT EXECUTE ON FUNCTION public.usp_photobook_photo_order(varchar, uuid, uuid, uuid[]) TO ai_marketing_app;
 SQL
 
 echo "[4b/5] Ejecutando el ciclo administrativo, portal y auditoría como runtime..."
@@ -105,7 +107,8 @@ FROM public.usp_photobook_session(
 ) AS f(result)
 \gset
 
-SELECT result->>'photo_id' AS photo_id\nFROM public.usp_photobook_photo(
+SELECT result->>'photo_id' AS photo_id
+FROM public.usp_photobook_photo(
   'create', '11111111-1111-4111-8111-111111111111', NULL, :'session_id',
   'photobook/validation.png', 'validation.png', 'image/png', 128, NULL, NULL, 0
 ) AS f(result)
