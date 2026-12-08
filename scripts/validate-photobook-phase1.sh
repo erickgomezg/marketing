@@ -236,7 +236,7 @@ docker exec -i "$CONTAINER" psql -v ON_ERROR_STOP=1 -U app_user -d photobook_val
 docker exec -i "$CONTAINER" psql -v ON_ERROR_STOP=1 -U app_user -d photobook_validation \
   < "$SQL_DIR/validate-photobook-public-links.sql"
 
-docker exec -i "$CONTAINER" psql -v ON_ERROR_STOP=1 -U app_user -d photobook_validation \\
+docker exec -i "$CONTAINER" psql -v ON_ERROR_STOP=1 -U app_user -d photobook_validation \
   < "$SQL_DIR/validate-photobook-cover.sql"
 
 docker exec -i "$CONTAINER" psql -v ON_ERROR_STOP=1 -U app_user -d photobook_validation <<'SQL'
