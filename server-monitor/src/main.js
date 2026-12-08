@@ -1,6 +1,7 @@
 import os from 'node:os';
 import fs from 'node:fs/promises';
 import http from 'node:http';
+import { readPhotobookStorage } from './photobook-storage.js';
 
 const PORT = Number(process.env.PORT || 3200);
 const PROC = '/host/proc';
@@ -109,10 +110,11 @@ async function getContainers() {
 
 async function getMetrics() {
   await sampleHost();
-  const [memText, uptimeText, disk, containers, info] = await Promise.all([
+  const [memText, uptimeText, disk, photobookStorage, containers, info] = await Promise.all([
     fs.readFile(`${PROC}/meminfo`, 'utf8'),
     fs.readFile(`${PROC}/uptime`, 'utf8'),
     fs.statfs(ROOT).catch(() => null),
+    readPhotobookStorage(),
     getContainers().catch(() => null),
     dockerRequest('/info').catch(() => null),
   ]);
@@ -132,6 +134,7 @@ async function getMetrics() {
       cpuPercent: hostSample.cpuPercent,
       memory: { totalBytes: totalMemory, usedBytes: usedMemory, availableBytes: availableMemory, percent: totalMemory ? Math.round((usedMemory / totalMemory) * 1000) / 10 : null },
       disk: { totalBytes: diskTotal, freeBytes: diskFree, usedBytes: diskTotal !== null && diskFree !== null ? diskTotal - diskFree : null, percent: diskTotal ? Math.round(((diskTotal - diskFree) / diskTotal) * 1000) / 10 : null },
+      photobookStorage,
       network: hostSample.network,
       uptimeSeconds: Math.floor(uptimeSeconds),
     },
