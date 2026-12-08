@@ -133,13 +133,39 @@ FROM public.usp_photobook_photo(
   NULL, NULL, NULL, NULL, NULL, NULL, 0
 ) AS f(result);
 
+SELECT result->>'photo_id' AS photo_id_3
+FROM public.usp_photobook_photo(
+  'create', '11111111-1111-4111-8111-111111111111', NULL, :'session_id',
+  'photobook/validation-3.png', 'validation-3.png', 'image/png', 128, NULL, NULL, 0
+) AS f(result)
+\gset
+
+SELECT 1 / CASE WHEN array_agg(result->>'photo_id' ORDER BY (result->>'sort_order')::integer)
+  = ARRAY[:'photo_id_2', :'photo_id', :'photo_id_3']::text[] THEN 1 ELSE 0 END AS new_upload_appends_assertion
+FROM public.usp_photobook_photo(
+  'list', '11111111-1111-4111-8111-111111111111', NULL, :'session_id',
+  NULL, NULL, NULL, NULL, NULL, NULL, 0
+) AS f(result);
+
+DO $assert_invalid_photo_order$
+BEGIN
+  PERFORM public.usp_photobook_photo_order(
+    'reorder', '11111111-1111-4111-8111-111111111111', :'session_id',
+    ARRAY[:'photo_id', :'photo_id']::uuid[]
+  );
+  RAISE EXCEPTION 'duplicate photo order unexpectedly succeeded';
+EXCEPTION WHEN SQLSTATE '22023' THEN
+  NULL;
+END;
+$assert_invalid_photo_order$;
+
 SELECT result->>'access_id' AS found_access_id
 FROM public.usp_photobook_access(
   'authenticate_lookup', NULL, NULL, NULL, 'pb_validation', NULL, NULL, NULL, 900, 5
 ) AS f(result)
 \gset
 
-SELECT 1 / CASE WHEN count(*) = 2 THEN 1 ELSE 0 END AS gallery_list_assertion
+SELECT 1 / CASE WHEN count(*) = 3 THEN 1 ELSE 0 END AS gallery_list_assertion
 FROM public.usp_photobook_gallery('list', :'found_access_id', :'session_id', 1, NULL);
 
 SELECT 1 / CASE WHEN count(*) = 1 THEN 1 ELSE 0 END AS gallery_photo_assertion
@@ -175,7 +201,7 @@ BEGIN
 END;
 $assert_hash_redaction$;
 
-SELECT 1 / CASE WHEN count(*) >= 7 THEN 1 ELSE 0 END AS audit_trail_assertion
+SELECT 1 / CASE WHEN count(*) >= 8 THEN 1 ELSE 0 END AS audit_trail_assertion
 FROM public.photobook_audit_log
 WHERE session_id = :'session_id';
 SQL
