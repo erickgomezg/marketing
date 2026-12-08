@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useParams } from 'react-router-dom';
 import { BookImage, LogOut, Download, Image as ImageIcon, ChevronLeft, ChevronRight, X } from 'lucide-react';
 import './PhotobookPortal.css';
 
@@ -9,14 +9,15 @@ export default function PhotobookPortalGalleryPage() {
   const [error, setError] = useState('');
   const [activePhotoIndex, setActivePhotoIndex] = useState(null);
   const navigate = useNavigate();
+  const { publicSlug } = useParams();
 
   const load = useCallback(async () => {
-    const response = await fetch('/api/photobook/public/gallery/photos');
+    const response = await fetch(`/api/photobook/public/${publicSlug}/gallery/photos`);
     const body = await response.json().catch(() => []);
-    if (response.status === 401) { navigate('/photobook/login', { replace: true }); return; }
+    if (response.status === 401) { navigate(`/${publicSlug}/login`, { replace: true }); return; }
     if (!response.ok) throw new Error(body.error || 'No se pudo cargar tu galería.');
     setPhotos(body);
-  }, [navigate]);
+  }, [navigate, publicSlug]);
 
   useEffect(() => { load().catch((cause) => setError(cause.message)).finally(() => setLoading(false)); }, [load]);
 
@@ -46,7 +47,7 @@ export default function PhotobookPortalGalleryPage() {
 
   const logout = async () => {
     closeViewer();
-    await fetch('/api/photobook/public/logout', { method: 'POST' }).catch(() => {});
+    await fetch(`/api/photobook/public/${publicSlug}/logout`, { method: 'POST' }).catch(() => {});
     navigate('/photobook/login', { replace: true });
   };
 
