@@ -11,8 +11,8 @@ Photobook es un módulo integrado en AI Marketing Manager para administrar sesio
 - Sólo el rol existente `Administrador` administra sesiones, credenciales y fotografías.
 - `Viewer` no tiene permisos de administración ni carga.
 - No existen entidades de grupos ni clientes en este alcance.
-- Cada sesión tiene exactamente un usuario y una contraseña compartidos con el cliente o destinatarios de esa sesión.
-- Las credenciales se generan automáticamente al crear la sesión.
+- Cada sesión tiene un enlace público con identificador numérico de 13 dígitos y una contraseña compartida de exactamente 10 caracteres (`a-z0-9`).
+- El enlace y la contraseña se generan automáticamente al crear la sesión; el cliente sólo introduce la contraseña.
 - La contraseña se muestra una sola vez al administrador que crea la sesión. Sólo se conserva su hash Argon2id.
 - Un administrador puede regenerar la contraseña; la anterior deja de ser válida.
 - El acceso externo es de lectura y queda limitado a una única sesión.
@@ -46,7 +46,7 @@ Las rutas, controladores y casos de uso no ejecutan SQL ni acceden al pool. La p
 ### Creación
 
 1. El caso de uso valida la solicitud y confirma que el actor autenticado es Administrador.
-2. Backend genera un username aleatorio no predecible y una contraseña criptográficamente aleatoria.
+2. Backend genera un identificador numérico aleatorio de 13 dígitos y una contraseña criptográficamente aleatoria de 10 caracteres (`a-z0-9`).
 3. Backend calcula el hash Argon2id; la contraseña en claro nunca llega a PostgreSQL.
 4. Una operación de base de datos crea la sesión y su único registro de acceso de forma atómica.
 5. La respuesta administrativa devuelve la contraseña en claro una sola vez. No se registra en logs, auditoría ni almacenamiento persistente.
@@ -62,7 +62,7 @@ Si falla la transacción, no se entrega ninguna credencial. Si la respuesta se p
 
 ### Autenticación pública
 
-1. El cliente envía username y contraseña por HTTPS.
+1. El cliente abre el enlace público de la sesión y envía únicamente la contraseña por HTTPS.
 2. Backend obtiene el hash mediante una función interna, comprueba Argon2id y valida estado, expiración y bloqueo.
 3. Fallos incrementan un contador atómico; al superar el umbral se aplica bloqueo temporal.
 4. Éxito limpia el contador y emite un JWT de portal de corta duración con claims mínimos: `sub=access_id`, `sid=session_id`, `ver=credential_version`, `iat`, `exp`, `iss` y `aud`.
@@ -73,7 +73,7 @@ El `access_id` y el `session_id` nunca son secretos ni autorizan por sí solos. 
 ## 5. Modelo funcional
 
 - Una sesión tiene exactamente un acceso (`photobook_access.session_id UNIQUE`).
-- Un acceso tiene un username único, hash Argon2id, versión de credencial, control de intentos, vencimiento y revocación.
+- Un acceso tiene un `public_slug` único, hash Argon2id, versión de credencial, control de intentos, vencimiento y revocación. El campo histórico `username` se conserva sólo por compatibilidad de esquema y no forma parte del acceso del cliente.
 - Una sesión contiene muchas fotografías.
 - Un acceso autenticado sólo puede consultar fotografías de la sesión asociada.
 - No se implementa CRUD de clientes ni grupos.
@@ -125,7 +125,7 @@ El SQL está preparado como migración de Fase 1, pero no es contrato de producc
 2. **Administración de sesiones:** CRUD administrativo y generación automática de credenciales.
 3. **Fotografías:** carga segura a MinIO y metadatos.
 4. **Acceso público:** login, bloqueo, JWT de portal, regeneración y revocación.
-5. **Galería:** visualización, orden y descargas.
+5. **Galería:** visualización, orden y descargas. El portal cliente se publica en `pb.jlcreativestudio.agency`, separado del host interno `agency.jlcreativestudio.agency`.
 6. **Validación:** RBAC, aislamiento, expiración, revocación, abuso, tipos/tamaños, rendimiento y regresión.
 
 ## 10. Bloqueos antes de activar
@@ -149,3 +149,8 @@ El SQL está preparado como migración de Fase 1, pero no es contrato de producc
 - GitHub Actions ha validado sintaxis del backend, pruebas unitarias de administración, frontend y seguridad PostgreSQL aislada. El workflow no modifica la infraestructura de producción.
 - La migración SQL sigue excluida de `schemaFiles`; no se ha aplicado a la base de datos real. El bucket privado y la cuenta de servicio MinIO dedicados todavía no se han aprovisionado.
 - **No desplegar ni habilitar el módulo en producción** hasta completar los bloqueos de la sección 10 y autorizar la migración.
+
+
+## 12. Enlaces públicos y subdominio independiente
+
+El detalle del diseño, migración, cookies, JWT ligado al slug, bloqueo de rutas administrativas, DNS/TLS y transición de sesiones existentes está documentado en `docs/photobook-public-links.md`. La migración aditiva `postgresql-photobook-public-links.sql` asigna enlaces a accesos existentes sin borrar sesiones ni fotografías. Los accesos existentes requieren regenerar contraseña para cumplir el nuevo formato de 10 caracteres.
