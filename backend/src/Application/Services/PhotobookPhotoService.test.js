@@ -2,13 +2,17 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { PhotobookPhotoService } from './PhotobookPhotoService.js';
 
-function harness({ createError } = {}) {
+function harness({ createError, reorderResult = { session_id: 'session-1', photo_count: 2 } } = {}) {
   const calls = [];
   const repository = {
     async createPhoto(values) {
       calls.push(['createPhoto', values]);
       if (createError) throw createError;
       return { photo_id: 'photo-1', original_filename: values.originalFilename, content_type: values.contentType, size_bytes: values.sizeBytes, sort_order: 0 };
+    },
+    async reorderPhotos(values) {
+      calls.push(['reorderPhotos', values]);
+      return reorderResult;
     },
   };
   const storage = {
@@ -21,6 +25,10 @@ function harness({ createError } = {}) {
 }
 
 const png = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82, 0, 0, 0, 1, 0, 0, 0, 1]);
+const photoIds = [
+  '11111111-1111-4111-8111-111111111111',
+  '22222222-2222-4222-8222-222222222222',
+];
 
 test('upload validates image signature and stores metadata without exposing object key', async () => {
   const { service, calls } = harness();
@@ -43,7 +51,6 @@ test('upload rejects a mismatched MIME type before writing to MinIO', async () =
   assert.equal(calls.some(([name]) => name === 'putObject'), false);
 });
 
-
 test('upload rejects a truncated image signature', async () => {
   const { service, calls } = harness();
   await assert.rejects(service.uploadPhoto('admin-1', 'session-1', {
@@ -59,4 +66,26 @@ test('upload removes the stored object when database metadata creation fails', a
     buffer: png, contentType: 'image/png', filename: 'recuerdo.png',
   }), /database failure/);
   assert.equal(calls.some(([name]) => name === 'removeObject'), true);
+});
+
+test('reorder persists the exact administrator-supplied sequence', async () => {
+  const { service, calls } = harness();
+  const result = await service.reorderPhotos('admin-1', 'session-1', photoIds);
+  assert.deepEqual(result, { reordered: true, photoCount: 2 });
+  assert.deepEqual(calls.find(([name]) => name === 'reorderPhotos')[1], {
+    actorUserId: 'admin-1', sessionId: 'session-1', photoIds,
+  });
+});
+
+test('reorder rejects duplicated, malformed, or empty photo identifiers before repository access', async () => {
+  const { service, calls } = harness();
+  await assert.rejects(service.reorderPhotos('admin-1', 'session-1', [photoIds[0], photoIds[0]]), { code: 'INVALID_PHOTO_ORDER' });
+  await assert.rejects(service.reorderPhotos('admin-1', 'session-1', ['not-a-uuid']), { code: 'INVALID_PHOTO_ORDER' });
+  await assert.rejects(service.reorderPhotos('admin-1', 'session-1', []), { code: 'INVALID_PHOTO_ORDER' });
+  assert.equal(calls.some(([name]) => name === 'reorderPhotos'), false);
+});
+
+test('reorder rejects when the stored procedure cannot confirm the session photo set', async () => {
+  const { service } = harness({ reorderResult: null });
+  await assert.rejects(service.reorderPhotos('admin-1', 'session-1', photoIds), { code: 'PHOTOBOOK_NOT_FOUND' });
 });
