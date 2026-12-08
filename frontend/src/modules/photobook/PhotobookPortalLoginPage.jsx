@@ -37,7 +37,8 @@ export default function PhotobookPortalLoginPage() {
   };
 
   return <main className="photobook-portal-screen">
-    <section className="photobook-portal-login">
+    <div className="container photobook-login-container">
+      <section className="photobook-portal-login card border-0">
       {cover?.url && <div className="photobook-login-cover"><img src={cover.url} alt={`Portada de ${sessionTitle}`} /></div>}
       <span className="photobook-portal-brand"><BookImage size={22} /></span>
       <span className="eyebrow">GALERÍA PRIVADA</span>
@@ -61,7 +62,8 @@ export default function PhotobookPortalLoginPage() {
         </label>
         <button className="button-primary" disabled={busy || password.length !== 10}>{busy ? 'Validando…' : 'Ver mi galería'}</button>
       </form>
-      <small>Acceso privado protegido con contraseña.</small>
-    </section>
+      <small><span className="photobook-login-lock">●</span> Acceso privado protegido con contraseña.</small>
+      </section>
+    </div>
   </main>;
 }
