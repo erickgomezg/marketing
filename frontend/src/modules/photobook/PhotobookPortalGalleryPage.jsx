@@ -54,11 +54,15 @@ export default function PhotobookPortalGalleryPage() {
   const activePhoto = activePhotoIndex === null ? null : photos[activePhotoIndex];
 
   return <main className="photobook-gallery-screen">
-    <header className="photobook-gallery-header"><div><span className="photobook-portal-brand"><BookImage size={20} /></span><div><span className="eyebrow">GALERÍA PRIVADA</span><h1>Tu Photobook</h1></div></div><button className="button-secondary" onClick={logout}><LogOut size={15} />Cerrar sesión</button></header>
+    <div className="container-fluid photobook-gallery-container">
+      <header className="photobook-gallery-header">
+        <div className="photobook-gallery-brand"><span className="photobook-portal-brand"><BookImage size={20} /></span><div><span className="eyebrow">UN ESPACIO PARA TUS RECUERDOS</span><h1>Tu historia en imágenes</h1></div></div>
+        <button className="btn btn-light photobook-logout-button" onClick={logout}><LogOut size={15} />Cerrar sesión</button>
+      </header>
     {error && <div className="inline-notice" role="alert">{error}<button onClick={() => setError('')}>Cerrar</button></div>}
     {loading ? <div className="page-loading">Preparando tus fotografías…</div> : photos.length === 0
       ? <section className="photobook-gallery-empty"><ImageIcon size={32} /><h2>Tu galería estará aquí</h2><p>Todavía no hay fotografías disponibles para esta sesión.</p></section>
-      : <><div className="photobook-gallery-intro"><h2>Tus fotografías</h2><p>{photos.length} {photos.length === 1 ? 'fotografía' : 'fotografías'}</p></div><div className="photobook-gallery-grid">{photos.map((photo, index) => <article className="photobook-gallery-photo" key={photo.photoId}>
+      : <><div className="photobook-gallery-intro"><h2>Tus fotografías</h2><p>{photos.length} {photos.length === 1 ? 'fotografía' : 'fotografías'}</p></div><div className="photobook-gallery-grid photobook-masonry">{photos.map((photo, index) => <article className="photobook-gallery-photo" key={photo.photoId}>
         <button className="photobook-gallery-photo-open" type="button" onClick={() => setActivePhotoIndex(index)} aria-label={`Ver fotografía ${photo.filename}`}>
           <img src={photo.url} alt={photo.filename} loading="lazy" />
         </button>
