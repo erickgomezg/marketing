@@ -3,7 +3,7 @@ import { ImagePlus, Trash2, X, ExternalLink, GripVertical, ArrowUp, ArrowDown, L
 import { Card } from '../../components/common/UI.jsx';
 import './PhotobookPhotosModal.css';
 
-export default function PhotobookPhotosModal({ session, onClose, readOnly = false }) {
+export default function PhotobookPhotosModal({ session, onClose, onCoverChange, readOnly = false }) {
   const [photos, setPhotos] = useState([]);
   const [loading, setLoading] = useState(true);
   const [uploading, setUploading] = useState(false);
@@ -111,6 +111,7 @@ export default function PhotobookPhotosModal({ session, onClose, readOnly = fals
       const body = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(body.error || 'No se pudo guardar la portada.');
       setCoverPhotoId(body.coverPhotoId);
+      onCoverChange?.(body.coverPhotoId);
       setNotice(photoId ? 'Portada de sesión actualizada.' : 'Portada eliminada.');
     } catch (error) { setNotice(error.message); } finally { setSavingCover(false); }
   };

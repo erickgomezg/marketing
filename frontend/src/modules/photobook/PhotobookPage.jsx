@@ -143,7 +143,7 @@ export default function PhotobookPage() {
           {session.status !== 'Archived' && <button className="icon-button danger" disabled={busy} title="Archivar sesión" onClick={() => archive(session)}><Archive size={16} /></button>}
         </div>
       </Card>)}</div>}
-    {photoSession && <PhotobookPhotosModal session={photoSession} readOnly={photoSession.status === 'Archived'} onClose={() => setPhotoSession(null)} />}
+    {photoSession && <PhotobookPhotosModal session={photoSession} readOnly={photoSession.status === 'Archived'} onCoverChange={(coverPhotoId) => setSessions((current) => current.map((item) => item.sessionId === photoSession.sessionId ? { ...item, coverPhotoId } : item))} onClose={() => setPhotoSession(null)} />}
     {modal && <div className="modal-backdrop"><section className="user-modal" role="dialog" aria-modal="true" aria-labelledby="photobook-create-title">
       <div className="modal-heading"><span className="modal-icon"><BookImage size={18} /></span><button className="icon-button" onClick={() => setModal(false)} aria-label="Cerrar"><X size={18} /></button></div>
       <h2 id="photobook-create-title">{editing ? 'Editar sesión' : 'Nueva sesión'}</h2><p>{editing ? 'Actualiza los datos descriptivos de esta sesión.' : 'Se generará un enlace privado y una contraseña de 10 caracteres para el cliente.'}</p>

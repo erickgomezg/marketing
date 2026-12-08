@@ -95,6 +95,7 @@ export function createPhotobookRoutes({ service, photoService, authenticate, req
     if (error.code === 'PHOTOBOOK_NOT_FOUND') return response.status(404).json({ error: 'Sesión, acceso o fotografía no encontrados.' });
     if (['INVALID_PHOTO_SIZE', 'INVALID_PHOTO_TYPE'].includes(error.code)) return response.status(400).json({ error: error.code === 'INVALID_PHOTO_SIZE' ? 'La fotografía supera el máximo de 20 MB o está vacía.' : 'Formato no permitido. Usa JPG, PNG o WebP.' });
     if (error.code === '42501') return response.status(403).json({ error: 'Acceso denegado.' });
+    if (error.code === '23503') return response.status(409).json({ error: 'Selecciona otra fotografía como portada o quita la portada antes de eliminar esta imagen.' });
     if (error.status === 503 || error.code?.startsWith('PHOTOBOOK_STORAGE_')) return response.status(503).json({ error: 'El almacenamiento privado Photobook no está disponible.' });
     return response.status(500).json({ error: 'No fue posible procesar la solicitud Photobook.' });
   });
