@@ -64,6 +64,10 @@ echo "[3b/5] Aplicando migración aditiva de ordenamiento de fotografías..."
 docker exec -i "$CONTAINER" psql -v ON_ERROR_STOP=1 -U app_user -d photobook_validation \
   < "$SQL_DIR/postgresql-photobook-reorder.sql"
 
+echo "[3c/5] Aplicando migración de enlaces públicos y contraseña corta..."
+docker exec -i "$CONTAINER" psql -v ON_ERROR_STOP=1 -U app_user -d photobook_validation \\
+  < "$SQL_DIR/postgresql-photobook-public-links.sql"
+
 echo "[4/5] Simulando los grants generales actuales y la excepción Photobook del inicializador..."
 docker exec -i "$CONTAINER" psql -v ON_ERROR_STOP=1 -U app_user -d photobook_validation <<'SQL'
 GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO ai_marketing_app;
@@ -91,11 +95,12 @@ docker exec -i "$CONTAINER" psql -v ON_ERROR_STOP=1 -U app_user -d photobook_val
 SET ROLE ai_marketing_app;
 
 SELECT result->'session'->>'session_id' AS session_id,
-       result->>'access_id' AS access_id
+       result->>'access_id' AS access_id,
+       result->>'public_slug' AS created_slug
 FROM public.usp_photobook_session(
   'create', '11111111-1111-4111-8111-111111111111', NULL,
   'Photobook validation', NULL, NULL, NULL,
-  'pb_validation', 'argon2id$validation-only-hash-string-not-a-real-password',
+  '1234567890123', 'argon2id$validation-only-hash-string-not-a-real-password',
   false, false
 ) AS f(result)
 \gset
@@ -147,11 +152,14 @@ FROM public.usp_photobook_photo(
   NULL, NULL, NULL, NULL, NULL, NULL, 0
 ) AS f(result);
 
-SELECT result->>'access_id' AS found_access_id
+SELECT result->>'access_id' AS found_access_id,
+       result->>'public_slug' AS found_slug
 FROM public.usp_photobook_access(
-  'authenticate_lookup', NULL, NULL, NULL, 'pb_validation', NULL, NULL, NULL, 900, 5
+  'authenticate_lookup', NULL, NULL, NULL, :'created_slug', NULL, NULL, NULL, 900, 5
 ) AS f(result)
 \gset
+
+SELECT 1 / CASE WHEN :'found_slug' = :'created_slug' THEN 1 ELSE 0 END AS public_slug_lookup_assertion;
 
 SELECT 1 / CASE WHEN count(*) = 3 THEN 1 ELSE 0 END AS gallery_list_assertion
 FROM public.usp_photobook_gallery('list', :'found_access_id', :'session_id', 1, NULL);
@@ -163,7 +171,7 @@ SELECT * FROM public.usp_photobook_access(
   'login_success', NULL, :'found_access_id', NULL, NULL, NULL, NULL, NULL, 900, 5
 );
 SELECT * FROM public.usp_photobook_access(
-  'login_failure', NULL, NULL, NULL, 'pb_validation', NULL, NULL, NULL, 900, 5
+  'login_failure', NULL, NULL, NULL, :'created_slug', NULL, NULL, NULL, 900, 5
 );
 
 SELECT 1 / CASE WHEN count(*) = 1 THEN 1 ELSE 0 END AS photo_delete_assertion
