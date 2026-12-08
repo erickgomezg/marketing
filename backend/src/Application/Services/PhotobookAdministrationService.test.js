@@ -35,7 +35,7 @@ test('create generates a one-time password and persists only its hash', async ()
   const { service, calls } = createHarness();
   const result = await service.createSession('admin-1', { title: ' Boda Ana y Luis ' });
   assert.equal(result.session.title, sampleSession.title);
-  assert.match(result.credentials.publicSlug, /^\\d{13}$/);
+  assert.match(result.credentials.publicSlug, /^\d{13}$/);
   assert.match(result.credentials.password, /^[a-z0-9]{10}$/);
   assert.equal(calls.find(([name]) => name === 'createSession')[1].publicSlug, result.credentials.publicSlug);
   assert.equal(calls.find(([name]) => name === 'createSession')[1].passwordHash, 'argon2id$test-hash-value-that-is-long-enough');
