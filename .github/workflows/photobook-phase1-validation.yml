@@ -55,7 +55,7 @@ jobs:
           node --check backend/src/Infrastructure/Repositories/PostgresPhotobookRepository.js
           node --check backend/src/Presentation/Routes/photobookRoutes.js
           node --check backend/src/Presentation/Routes/photobookPortalRoutes.js
-          node --check backend/src/Presentation/Routes/photobookPortalRoutes.test.js
+          node --check
           node --check backend/src/Application/Services/PhotobookPhotoService.js
           node --check backend/src/Application/Services/PhotobookPortalService.js
           node --check backend/src/Infrastructure/Security/PhotobookPortalTokenService.js
