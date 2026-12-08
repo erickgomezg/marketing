@@ -11,7 +11,7 @@ function harness(access = null) {
     async listGallery() { return []; },
   };
   const passwordHasher = {
-    async verify(hash, password) { calls.push(['verify', hash, password]); return password === 'correct-password'; },
+    async verify(hash, password) { calls.push(['verify', hash, password]); return password === 'abc123def4'; },
     async hash(password) { calls.push(['dummy-hash', password]); return 'argon2id-dummy'; },
   };
   const tokenService = {
@@ -23,17 +23,18 @@ function harness(access = null) {
 }
 
 test('portal login issues a short-lived token after password verification', async () => {
-  const access = { access_id: 'access-1', session_id: 'session-1', credential_version: 3, password_hash: 'argon2id$hash' };
+  const access = { access_id: 'access-1', session_id: 'session-1', public_slug: '1234567890123', credential_version: 3, password_hash: 'argon2id$hash' };
   const { service, calls } = harness(access);
-  const result = await service.login('session-user', 'correct-password');
+  const result = await service.login('1234567890123', 'abc123def4');
   assert.equal(result.token, 'signed-portal-token');
   assert.equal(result.expiresIn, 900);
+  assert.equal(calls.find(([name]) => name === 'issue')[1].publicSlug, '1234567890123');
   assert.equal(calls.some(([name]) => name === 'loginSuccess'), true);
 });
 
 test('invalid portal credentials return one generic error and record failure', async () => {
   const { service, calls } = harness(null);
-  await assert.rejects(service.login('unknown-user', 'wrong-password'), { code: 'PHOTOBOOK_INVALID_CREDENTIALS' });
+  await assert.rejects(service.login('1234567890123', 'badpass0000'), { code: 'PHOTOBOOK_INVALID_CREDENTIALS' });
   assert.equal(calls.some(([name]) => name === 'dummy-hash'), true);
   assert.equal(calls.some(([name]) => name === 'loginFailure'), true);
 });
