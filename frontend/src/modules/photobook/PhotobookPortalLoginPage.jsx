@@ -7,7 +7,7 @@ export default function PhotobookPortalLoginPage() {
   const [password, setPassword] = useState('');
   const [cover, setCover] = useState(null);
   const [sessionTitle, setSessionTitle] = useState('Tu Photobook');
-  const [sessionDate, setSessionDate] = useState('');
+  const [sessionDescription, setSessionDescription] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -23,7 +23,7 @@ export default function PhotobookPortalLoginPage() {
         if (active) {
           setCover(body.coverPhoto || null);
           setSessionTitle(body.title || 'Tu Photobook');
-          setSessionDate(body.sessionDate || body.date || body.createdAt || '');
+          setSessionDescription(body.description || '');
         }
       })
       .catch(() => { if (active) setCover(null); });
@@ -51,10 +51,6 @@ export default function PhotobookPortalLoginPage() {
     }
   };
 
-  const formattedDate = sessionDate
-    ? new Intl.DateTimeFormat('es', { day: 'numeric', month: 'long', year: 'numeric' }).format(new Date(sessionDate))
-    : '';
-
   return (
     <main className="photobook-portal-screen photobook-welcome-screen">
       {cover?.url ? (
@@ -67,8 +63,7 @@ export default function PhotobookPortalLoginPage() {
         <section className="photobook-welcome-copy">
           <span className="photobook-welcome-kicker">UNA EXPERIENCIA PARA RECORDAR</span>
           <h1>{sessionTitle}</h1>
-          {formattedDate && <p className="photobook-welcome-date">{formattedDate}</p>}
-          <p className="photobook-welcome-description">Los momentos especiales merecen volver a vivirse.</p>
+          {sessionDescription && <p className="photobook-welcome-description">{sessionDescription}</p>}
 
           <form className="photobook-welcome-form" onSubmit={submit}>
             <label className="visually-hidden" htmlFor="photobook-access-password">Contraseña de acceso</label>
