@@ -87,7 +87,7 @@ export class PhotobookAdministrationService {
   async regenerateCredentials(actorUserId, sessionId) {
     const access = (await this.repository.listAccess(actorUserId, sessionId))[0];
     if (!access || access.revoked_at) throw Object.assign(new Error('Access not found'), { code: 'PHOTOBOOK_NOT_FOUND' });
-    const password = randomBytes(24).toString('base64url');
+    const password = generatePassword();
     const passwordHash = await this.passwordHasher.hash(password);
     const regenerated = await this.repository.regenerateAccess({
       actorUserId, accessId: access.access_id, sessionId, passwordHash, expiresAt: access.expires_at || null,
