@@ -1,7 +1,7 @@
 import { Router } from 'express';
 
 const COOKIE_NAME = 'photobook_access';
-const publicSlugPattern = /^\\d{13}$/;
+const publicSlugPattern = /^\d{13}$/;
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const cookiePath = (publicSlug) => `/api/photobook/public/${publicSlug}`;
 
@@ -28,7 +28,7 @@ export function createPhotobookPortalRoutes({ service, tokenService }) {
   router.post('/:publicSlug/logout', (request, response) => {
     const { publicSlug } = request.params;
     response.clearCookie(COOKIE_NAME, {
-      httpOnly: true, secure: request.secure || true, sameSite: 'strict',
+      httpOnly: true, secure: true, sameSite: 'strict',
       path: cookiePath(publicSlug),
     });
     response.status(204).end();
