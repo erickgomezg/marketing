@@ -1,10 +1,41 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Download, FlipHorizontal, ImagePlus, RotateCcw, RotateCw, SlidersHorizontal,
+  Sparkles, Save, Search, Star, X, Check,
 } from 'lucide-react';
 import './PhotoEditorPage.css';
 
 const INITIAL_ADJUSTMENTS = { brightness: 100, contrast: 100, saturation: 100 };
+const PRESET_STORAGE_KEY = 'jl-photo-editor-presets-v1';
+const PRESET_SCHEMA_VERSION = 1;
+
+const BUILT_IN_PRESETS = [
+  { id: 'jl-natural', name: 'Natural', category: 'Básicos', description: 'Color equilibrado para uso diario.', parameters: { brightness: 100, contrast: 100, saturation: 100 } },
+  { id: 'jl-golden-warm', name: 'Golden Warm', category: 'Cálidos', description: 'Luz cálida y color más intenso.', parameters: { brightness: 108, contrast: 106, saturation: 118 } },
+  { id: 'jl-soft-portrait', name: 'Soft Portrait', category: 'Retrato', description: 'Imagen luminosa con contraste suave.', parameters: { brightness: 108, contrast: 92, saturation: 92 } },
+  { id: 'jl-cinematic', name: 'Cinematic', category: 'Creativos', description: 'Contraste marcado y color contenido.', parameters: { brightness: 96, contrast: 120, saturation: 86 } },
+  { id: 'jl-vivid', name: 'Vivid', category: 'Creativos', description: 'Colores vivos para fotografías de eventos.', parameters: { brightness: 103, contrast: 112, saturation: 145 } },
+  { id: 'jl-matte', name: 'Matte', category: 'Creativos', description: 'Contraste reducido y acabado suave.', parameters: { brightness: 104, contrast: 88, saturation: 90 } },
+  { id: 'jl-bw', name: 'Black & White', category: 'Monocromáticos', description: 'Conversión monocromática de alto contraste.', parameters: { brightness: 100, contrast: 118, saturation: 0 } },
+  { id: 'jl-fade', name: 'Fade', category: 'Creativos', description: 'Apariencia deslavada y tonos suaves.', parameters: { brightness: 106, contrast: 86, saturation: 78 } },
+];
+
+function readSavedPresets() {
+  try {
+    const value = JSON.parse(window.localStorage.getItem(PRESET_STORAGE_KEY) || '[]');
+    return Array.isArray(value) ? value.filter((item) => item && item.schemaVersion === PRESET_SCHEMA_VERSION && item.id && item.name && item.parameters) : [];
+  } catch {
+    return [];
+  }
+}
+
+function normalizeParameters(parameters) {
+  return {
+    brightness: Math.min(200, Math.max(0, Number(parameters.brightness) || 0)),
+    contrast: Math.min(200, Math.max(0, Number(parameters.contrast) || 0)),
+    saturation: Math.min(200, Math.max(0, Number(parameters.saturation) || 0)),
+  };
+}
 
 export default function PhotoEditorPage() {
   const canvasRef = useRef(null);
@@ -15,6 +46,20 @@ export default function PhotoEditorPage() {
   const [flipX, setFlipX] = useState(false);
   const [adjustments, setAdjustments] = useState(INITIAL_ADJUSTMENTS);
   const [notice, setNotice] = useState('');
+  const [savedPresets, setSavedPresets] = useState(readSavedPresets);
+  const [selectedPreset, setSelectedPreset] = useState('');
+  const [presetSearch, setPresetSearch] = useState('');
+  const [presetCategory, setPresetCategory] = useState('Todos');
+  const [showSavePreset, setShowSavePreset] = useState(false);
+  const [newPresetName, setNewPresetName] = useState('');
+  const [newPresetDescription, setNewPresetDescription] = useState('');
+
+  const allPresets = useMemo(() => [...BUILT_IN_PRESETS, ...savedPresets], [savedPresets]);
+  const categories = useMemo(() => ['Todos', ...new Set(allPresets.map((preset) => preset.category))], [allPresets]);
+  const visiblePresets = useMemo(() => allPresets.filter((preset) => (
+    (presetCategory === 'Todos' || preset.category === presetCategory)
+    && `${preset.name} ${preset.description}`.toLocaleLowerCase().includes(presetSearch.toLocaleLowerCase())
+  )), [allPresets, presetCategory, presetSearch]);
 
   useEffect(() => {
     if (!imageUrl) {
@@ -52,6 +97,14 @@ export default function PhotoEditorPage() {
     if (imageUrl) URL.revokeObjectURL(imageUrl);
   }, [imageUrl]);
 
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(PRESET_STORAGE_KEY, JSON.stringify(savedPresets));
+    } catch {
+      setNotice('No fue posible guardar el preset en este navegador.');
+    }
+  }, [savedPresets]);
+
   const openImage = (event) => {
     const file = event.target.files?.[0];
     if (!file) return;
@@ -67,11 +120,46 @@ export default function PhotoEditorPage() {
     setRotation(0);
     setFlipX(false);
     setAdjustments(INITIAL_ADJUSTMENTS);
+    setSelectedPreset('');
     setNotice('');
   };
 
   const updateAdjustment = (key, value) => {
     setAdjustments((current) => ({ ...current, [key]: Number(value) }));
+    setSelectedPreset('');
+  };
+
+  const applyPreset = (preset) => {
+    setAdjustments(normalizeParameters(preset.parameters));
+    setSelectedPreset(preset.id);
+    setNotice(`Preset “${preset.name}” aplicado. Puedes seguir ajustándolo sin modificar el preset.`);
+  };
+
+  const savePreset = (event) => {
+    event.preventDefault();
+    const name = newPresetName.trim();
+    if (!name) return;
+    const preset = {
+      id: `custom-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+      schemaVersion: PRESET_SCHEMA_VERSION,
+      name,
+      category: 'Mis presets',
+      description: newPresetDescription.trim() || 'Preset personalizado.',
+      parameters: normalizeParameters(adjustments),
+      createdAt: new Date().toISOString(),
+    };
+    setSavedPresets((current) => [...current, preset]);
+    setSelectedPreset(preset.id);
+    setNewPresetName('');
+    setNewPresetDescription('');
+    setShowSavePreset(false);
+    setNotice('Preset guardado en este navegador. No se ha compartido con otros usuarios.');
+  };
+
+  const deletePreset = (presetId) => {
+    setSavedPresets((current) => current.filter((preset) => preset.id !== presetId));
+    if (selectedPreset === presetId) setSelectedPreset('');
+    setNotice('Preset eliminado de este navegador.');
   };
 
   const exportImage = () => {
@@ -96,6 +184,7 @@ export default function PhotoEditorPage() {
     setRotation(0);
     setFlipX(false);
     setAdjustments(INITIAL_ADJUSTMENTS);
+    setSelectedPreset('');
     setNotice('Ajustes restablecidos.');
   };
 
@@ -138,6 +227,7 @@ export default function PhotoEditorPage() {
             <input type="range" min="0" max="200" value={adjustments[key]} disabled={!image} onChange={(event) => updateAdjustment(key, event.target.value)} />
           </label>)}
           <button className="jl-editor-reset" type="button" onClick={reset} disabled={!image}>Restablecer ajustes</button>
+          <button className="jl-editor-save-preset" type="button" onClick={() => setShowSavePreset(true)} disabled={!image}><Save size={15} /> Guardar como preset</button>
         </div>
       </div>
 
@@ -173,6 +263,36 @@ export default function PhotoEditorPage() {
         </> : <p className="jl-editor-muted">Los detalles del documento aparecerán aquí cuando abras una imagen.</p>}
       </aside>
     </section>
-    <footer className="jl-editor-footnote">POC 0.1 · Motor Canvas local · Sin persistencia ni conexión con Photobook</footer>
+
+    <section className="jl-preset-library">
+      <div className="jl-preset-heading">
+        <div><span className="jl-editor-section-label">Biblioteca creativa</span><h2><Sparkles size={19} /> Presets fotográficos</h2><p>Explora estilos y aplícalos sin alterar el original.</p></div>
+        <span className="jl-preset-count">{allPresets.length} presets</span>
+      </div>
+      <div className="jl-preset-controls">
+        <label className="jl-preset-search"><Search size={16} /><input value={presetSearch} onChange={(event) => setPresetSearch(event.target.value)} placeholder="Buscar presets..." /></label>
+        <div className="jl-preset-categories">{categories.map((category) => <button type="button" key={category} className={presetCategory === category ? 'is-active' : ''} onClick={() => setPresetCategory(category)}>{category}</button>)}</div>
+      </div>
+      <div className="jl-preset-grid">
+        {visiblePresets.map((preset) => <article className={`jl-preset-card ${selectedPreset === preset.id ? 'is-selected' : ''}`} key={preset.id}>
+          <div className={`jl-preset-swatch jl-preset-swatch-${preset.id.replace(/[^a-z0-9-]/gi, '')}`}><span className="jl-preset-swatch-sample">Aa</span>{selectedPreset === preset.id && <span className="jl-preset-applied"><Check size={13} /> Aplicado</span>}</div>
+          <div className="jl-preset-card-body"><div><strong>{preset.name}</strong><span>{preset.category}</span></div><p>{preset.description}</p>
+            <div className="jl-preset-card-actions"><button type="button" onClick={() => applyPreset(preset)} disabled={!image}>Aplicar</button>{preset.id.startsWith('custom-') && <button type="button" className="jl-preset-delete" onClick={() => deletePreset(preset.id)} aria-label={`Eliminar ${preset.name}`}><X size={15} /></button>}</div>
+          </div>
+        </article>)}
+        {visiblePresets.length === 0 && <p className="jl-editor-muted">No se encontraron presets con esos criterios.</p>}
+      </div>
+    </section>
+
+    {showSavePreset && <div className="jl-preset-modal-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setShowSavePreset(false); }}>
+      <form className="jl-preset-modal" onSubmit={savePreset}>
+        <div className="jl-preset-modal-heading"><div><span className="jl-editor-section-label">Biblioteca personal</span><h2>Guardar preset</h2></div><button type="button" onClick={() => setShowSavePreset(false)} aria-label="Cerrar"><X size={18} /></button></div>
+        <label>Nombre<input autoFocus maxLength={60} required value={newPresetName} onChange={(event) => setNewPresetName(event.target.value)} placeholder="Ej. Mi estilo de evento" /></label>
+        <label>Descripción<textarea maxLength={180} rows={3} value={newPresetDescription} onChange={(event) => setNewPresetDescription(event.target.value)} placeholder="Describe brevemente el estilo..." /></label>
+        <p>Se guardará en el almacenamiento local de este navegador. En esta versión no se sincroniza con otros usuarios ni dispositivos.</p>
+        <div className="jl-preset-modal-actions"><button type="button" className="button-secondary" onClick={() => setShowSavePreset(false)}>Cancelar</button><button type="submit" className="button-primary"><Save size={15} /> Guardar preset</button></div>
+      </form>
+    </div>}
+    <footer className="jl-editor-footnote">POC 0.2 · Presets con parámetros neutrales v1 · Guardado local en navegador</footer>
   </div>;
 }
