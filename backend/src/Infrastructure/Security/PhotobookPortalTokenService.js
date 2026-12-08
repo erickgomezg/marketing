@@ -19,11 +19,12 @@ export class PhotobookPortalTokenService {
     return ttl;
   }
 
-  issue({ accessId, sessionId, version }) {
+  issue({ accessId, sessionId, version, publicSlug }) {
+    if (typeof publicSlug !== 'string' || !/^\\d{13}$/.test(publicSlug)) throw new Error('Invalid Photobook public link');
     const now = Math.floor(Date.now() / 1000);
     const header = encode({ alg: 'HS256', typ: 'JWT' });
     const payload = encode({
-      sub: accessId, sid: sessionId, ver: version,
+      sub: accessId, sid: sessionId, ver: version, pbs: publicSlug,
       iat: now, exp: now + this.lifetimeSeconds(), iss: ISSUER, aud: AUDIENCE,
     });
     const input = `${header}.${payload}`;
@@ -46,9 +47,9 @@ export class PhotobookPortalTokenService {
           !Number.isFinite(claims.iat) || claims.iat > Date.now() / 1000 + 30 ||
           !Number.isFinite(claims.exp) || claims.exp <= Date.now() / 1000 ||
           claims.exp <= claims.iat || claims.exp - claims.iat > 3600 ||
-          !Number.isInteger(claims.ver) || claims.ver < 1 || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(claims.sub || '') ||
+          !Number.isInteger(claims.ver) || claims.ver < 1 || !/^\\d{13}$/.test(claims.pbs || '') || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(claims.sub || '') ||
           !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(claims.sid || '')) return null;
-      return { accessId: claims.sub, sessionId: claims.sid, version: claims.ver };
+      return { accessId: claims.sub, sessionId: claims.sid, version: claims.ver, publicSlug: claims.pbs };
     } catch { return null; }
   }
 }
