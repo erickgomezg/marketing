@@ -1,4 +1,8 @@
-import { randomBytes } from 'node:crypto';
+import { randomInt } from 'node:crypto';
+
+const PASSWORD_ALPHABET = 'abcdefghijklmnopqrstuvwxyz0123456789';
+const generatePublicSlug = () => String(randomInt(1, 10)) + Array.from({ length: 12 }, () => String(randomInt(0, 10))).join('');
+const generatePassword = () => Array.from({ length: 10 }, () => PASSWORD_ALPHABET[randomInt(PASSWORD_ALPHABET.length)]).join('');
 
 const validDate = (value) => {
   if (value == null) return true;
@@ -20,18 +24,26 @@ export class PhotobookAdministrationService {
     if (!title || title.length > 180 || (description && description.length > 2000) || !validDate(input.eventDate)) {
       throw Object.assign(new Error('Invalid session data'), { code: 'INVALID_PHOTOBOOK_SESSION' });
     }
-    const username = `pb_${randomBytes(9).toString('base64url')}`;
-    const password = randomBytes(24).toString('base64url');
+    const password = generatePassword();
     const passwordHash = await this.passwordHasher.hash(password);
-    const created = await this.repository.createSession({
-      actorUserId, title, description, eventDate: input.eventDate || null, username, passwordHash,
-    });
-    if (!created?.session || !created?.access_id) {
+    let created;
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      try {
+        created = await this.repository.createSession({
+          actorUserId, title, description, eventDate: input.eventDate || null,
+          publicSlug: generatePublicSlug(), passwordHash,
+        });
+        break;
+      } catch (error) {
+        if (error.code !== '23505' || attempt === 2) throw error;
+      }
+    }
+    if (!created?.session || !created?.access_id || !/^\\d{13}$/.test(created.public_slug || '')) {
       throw Object.assign(new Error('Photobook session could not be created'), { code: 'PHOTOBOOK_CREATE_FAILED' });
     }
     return {
-      session: this.mapSession(created.session),
-      credentials: { username: created.username || username, password },
+      session: { ...this.mapSession(created.session), publicSlug: created.public_slug },
+      credentials: { publicSlug: created.public_slug, password },
     };
   }
 
@@ -81,7 +93,7 @@ export class PhotobookAdministrationService {
       actorUserId, accessId: access.access_id, sessionId, passwordHash, expiresAt: access.expires_at || null,
     });
     if (!regenerated) throw Object.assign(new Error('Access cannot be regenerated'), { code: 'PHOTOBOOK_NOT_FOUND' });
-    return { username: regenerated.username || access.username, password };
+    return { publicSlug: access.public_slug, password };
   }
 
   mapSession(session) {
@@ -99,7 +111,7 @@ export class PhotobookAdministrationService {
   mapAccess(access) {
     if (!access) return null;
     return {
-      username: access.username,
+      publicSlug: access.public_slug,
       credentialVersion: access.credential_version,
       expiresAt: access.expires_at,
       revokedAt: access.revoked_at,
