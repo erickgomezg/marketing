@@ -5,6 +5,7 @@ import './PhotobookPage.css';
 import PhotobookPhotosModal from './PhotobookPhotosModal.jsx';
 
 const emptyForm = { title: '', description: '', eventDate: '' };
+const publicGalleryUrl = (slug) => `https://pb.jlcreativestudio.agency/${slug}/gallery`;
 
 export default function PhotobookPage() {
   const [sessions, setSessions] = useState([]);
@@ -120,7 +121,7 @@ export default function PhotobookPage() {
   };
 
   return <div className="page photobook-page">
-    <PageTitle eyebrow="Galerías privadas" title="Photobook" description="Administra sesiones fotográficas y las credenciales compartidas con cada cliente." action={<button className="button-primary" onClick={() => { setEditing(null); setForm(emptyForm); setModal(true); }}><Plus size={16} />Nueva sesión</button>} />
+    <PageTitle eyebrow="Galerías privadas" title="Photobook" description="Administra sesiones y comparte un enlace privado con contraseña para cada cliente." action={<button className="button-primary" onClick={() => { setEditing(null); setForm(emptyForm); setModal(true); }}><Plus size={16} />Nueva sesión</button>} />
     {notice && <div className="inline-notice" role="status">{notice}<button onClick={() => setNotice('')}>Cerrar</button></div>}
     {credentials && <div className="photobook-credentials" role="alert">
       <div><strong>Credenciales de {credentials.title}</strong><p>Guarda esta contraseña ahora. No volverá a mostrarse.</p><a href="/photobook/login" target="_blank" rel="noreferrer">Abrir portal del cliente</a></div>
@@ -132,11 +133,12 @@ export default function PhotobookPage() {
       <div className="photobook-grid">{sessions.map((session) => <Card className="photobook-session-card" key={session.sessionId}>
         <div className="photobook-session-top"><span className="photobook-session-icon"><BookImage size={19} /></span><span className={`photobook-status status-${session.status.toLowerCase()}`}>{session.status === 'Draft' ? 'Borrador' : session.status === 'Active' ? 'Activa' : 'Archivada'}</span></div>
         <h2>{session.title}</h2>{session.description && <p>{session.description}</p>}
-        <div className="photobook-session-meta"><span><CalendarDays size={14} />{session.eventDate ? new Date(`${session.eventDate}T00:00:00`).toLocaleDateString('es-GT') : 'Sin fecha'}</span><span><KeyRound size={14} />{session.access?.username || 'Sin acceso'}</span></div>
+        <div className="photobook-session-meta"><span><CalendarDays size={14} />{session.eventDate ? new Date(`${session.eventDate}T00:00:00`).toLocaleDateString('es-GT') : 'Sin fecha'}</span><span><KeyRound size={14} />{session.access?.publicSlug ? 'Enlace privado listo' : 'Sin enlace'}</span></div>
         <div className="photobook-session-actions">
           {session.status !== 'Archived' && <button className="button-secondary" disabled={busy} onClick={() => update(session, { status: session.status === 'Active' ? 'Draft' : 'Active' })}>{session.status === 'Active' ? 'Pasar a borrador' : 'Activar'}</button>}
           <button className="button-secondary" disabled={busy} onClick={() => setPhotoSession(session)}><Images size={15} />Fotografías</button>
           {session.status !== 'Archived' && <button className="icon-button" disabled={busy} title="Editar sesión" onClick={() => editSession(session)}><Pencil size={16} /></button>}
+          {session.access?.publicSlug && <button className="icon-button" disabled={busy} title="Copiar enlace del cliente" onClick={() => copy(publicGalleryUrl(session.access.publicSlug))}><Copy size={16} /></button>}
           {session.status !== 'Archived' && <button className="icon-button" disabled={busy} title="Regenerar contraseña" onClick={() => regenerate(session)}><RefreshCw size={16} /></button>}
           {session.status !== 'Archived' && <button className="icon-button danger" disabled={busy} title="Archivar sesión" onClick={() => archive(session)}><Archive size={16} /></button>}
         </div>
@@ -144,7 +146,7 @@ export default function PhotobookPage() {
     {photoSession && <PhotobookPhotosModal session={photoSession} readOnly={photoSession.status === 'Archived'} onClose={() => setPhotoSession(null)} />}
     {modal && <div className="modal-backdrop"><section className="user-modal" role="dialog" aria-modal="true" aria-labelledby="photobook-create-title">
       <div className="modal-heading"><span className="modal-icon"><BookImage size={18} /></span><button className="icon-button" onClick={() => setModal(false)} aria-label="Cerrar"><X size={18} /></button></div>
-      <h2 id="photobook-create-title">{editing ? 'Editar sesión' : 'Nueva sesión'}</h2><p>{editing ? 'Actualiza los datos descriptivos de esta sesión.' : 'Se generará automáticamente un usuario y una contraseña compartidos para esta sesión.'}</p>
+      <h2 id="photobook-create-title">{editing ? 'Editar sesión' : 'Nueva sesión'}</h2><p>{editing ? 'Actualiza los datos descriptivos de esta sesión.' : 'Se generará un enlace privado y una contraseña de 10 caracteres para el cliente.'}</p>
       <form className="user-form" onSubmit={editing ? saveEdit : create}>
         <label>Nombre de la sesión<input autoFocus required maxLength={180} value={form.title} onChange={(event) => setForm((current) => ({ ...current, title: event.target.value }))} /></label>
         <label>Descripción (opcional)<textarea rows={3} maxLength={2000} value={form.description} onChange={(event) => setForm((current) => ({ ...current, description: event.target.value }))} /></label>
