@@ -135,12 +135,12 @@ export default function PhotobookPage() {
         <h2>{session.title}</h2>{session.description && <p>{session.description}</p>}
         <div className="photobook-session-meta"><span><CalendarDays size={14} />{session.eventDate ? new Date(`${session.eventDate}T00:00:00`).toLocaleDateString('es-GT') : 'Sin fecha'}</span><span><KeyRound size={14} />{session.access?.publicSlug ? 'Enlace privado listo' : 'Sin enlace'}</span></div>
         <div className="photobook-session-actions">
-          {session.status !== 'Archived' && <button className="button-secondary" disabled={busy} onClick={() => update(session, { status: session.status === 'Active' ? 'Draft' : 'Active' })}>{session.status === 'Active' ? 'Pasar a borrador' : 'Activar'}</button>}
           <button className="button-secondary" disabled={busy} onClick={() => setPhotoSession(session)}><Images size={15} />Fotografías</button>
-          {session.status !== 'Archived' && <button className="icon-button" disabled={busy} title="Editar sesión" onClick={() => editSession(session)}><Pencil size={16} /></button>}
-          {session.access?.publicSlug && <button className="icon-button" disabled={busy} title="Copiar enlace del cliente" onClick={() => copy(publicGalleryUrl(session.access.publicSlug))}><Copy size={16} /></button>}
-          {session.status !== 'Archived' && <button className="icon-button" disabled={busy} title="Regenerar contraseña" onClick={() => regenerate(session)}><RefreshCw size={16} /></button>}
-          {session.status !== 'Archived' && <button className="icon-button danger" disabled={busy} title="Archivar sesión" onClick={() => archive(session)}><Archive size={16} /></button>}
+          {session.status !== 'Archived' && <button className="button-secondary" disabled={busy} onClick={() => update(session, { status: session.status === 'Active' ? 'Draft' : 'Active' })}>{session.status === 'Active' ? 'Pasar a borrador' : 'Activar'}</button>}
+          {session.status !== 'Archived' && <button className="icon-button" disabled={busy} title="Editar sesión" aria-label="Editar sesión" onClick={() => editSession(session)}><Pencil size={16} /></button>}
+          {session.access?.publicSlug && <button className="icon-button" disabled={busy} title="Copiar enlace del cliente" aria-label="Copiar enlace del cliente" onClick={() => copy(publicGalleryUrl(session.access.publicSlug))}><Copy size={16} /></button>}
+          {session.status !== 'Archived' && <button className="icon-button" disabled={busy} title="Regenerar contraseña" aria-label="Regenerar contraseña" onClick={() => regenerate(session)}><RefreshCw size={16} /></button>}
+          {session.status !== 'Archived' && <button className="icon-button danger" disabled={busy} title="Archivar sesión" aria-label="Archivar sesión" onClick={() => archive(session)}><Archive size={16} /></button>}
         </div>
       </Card>)}</div>}
     {photoSession && <PhotobookPhotosModal session={photoSession} readOnly={photoSession.status === 'Archived'} onCoverChange={(coverPhotoId) => setSessions((current) => current.map((item) => item.sessionId === photoSession.sessionId ? { ...item, coverPhotoId } : item))} onClose={() => setPhotoSession(null)} />}
