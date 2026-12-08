@@ -61,7 +61,16 @@ export default function App() {
       .then((profile) => { setUser(profile); setStatus('authenticated'); })
       .catch(() => setStatus('anonymous'));
   }, []);
-  if (['/photobook/login', '/photobook/gallery'].includes(window.location.pathname)) return <Suspense fallback={<div className="page-loading">Cargando Photobook…</div>}><Routes><Route path="/photobook/login" element={<PhotobookPortalLoginPage />} /><Route path="/photobook/gallery" element={<PhotobookPortalGalleryPage />} /><Route path="*" element={<Navigate to="/photobook/login" replace />} /></Routes></Suspense>;
+  if (window.location.hostname === 'pb.jlcreativestudio.agency') {
+    if (!/^\\/\\d{13}\\/(login|gallery)$/.test(window.location.pathname)) {
+      return <main className="photobook-portal-screen"><section className="photobook-portal-login"><span className="eyebrow">GALERÍA PRIVADA</span><h1>Enlace no válido</h1><p>Verifica que hayas abierto el enlace completo que te compartió tu fotógrafo.</p></section></main>;
+    }
+    return <Suspense fallback={<div className="page-loading">Cargando Photobook…</div>}><Routes>
+      <Route path="/:publicSlug/login" element={<PhotobookPortalLoginPage />} />
+      <Route path="/:publicSlug/gallery" element={<PhotobookPortalGalleryPage />} />
+      <Route path="*" element={<Navigate to="/" replace />} />
+    </Routes></Suspense>;
+  }
   if (status === 'loading') return <div className="page-loading"><span className="loading-spinner" /><span>Validando sesión…</span></div>;
   if (status === 'anonymous') return <Routes><Route path="/accept-invitation" element={<AuthFlowPage />} /><Route path="/forgot-password" element={<AuthFlowPage />} /><Route path="/reset-password" element={<AuthFlowPage />} /><Route path="*" element={<Login notice={authNotice} onLogin={(profile) => { setAuthNotice(''); setUser(profile); setStatus('authenticated'); }} />} /></Routes>;
   return <AppShell activeAccount={activeAccount} onAccountChange={setActiveAccount} user={user} onLogout={logout}>
