@@ -9,7 +9,7 @@
 - Portal cliente separado en `https://pb.jlcreativestudio.agency/{publicSlug}/gallery`.
 - El `publicSlug` es un identificador aleatorio de 13 dígitos; no autentica por sí solo.
 - El cliente sólo introduce una contraseña de exactamente 10 caracteres del alfabeto `a-z0-9`.
-- La contraseña se genera con `crypto.randomInt`, se procesa con Argon2id y sólo se muestra una vez al administrador.
+- La contraseña se genera con `crypto.randomInt`, garantiza al menos una letra minúscula y un número, se procesa con Argon2id y sólo se muestra una vez al administrador.
 - El administrador puede regenerar la contraseña; la versión anterior queda invalidada.
 - El enlace se mantiene estable al regenerar la contraseña.
 
@@ -25,7 +25,7 @@
 
 - El JWT de portal incluye el slug y queda vinculado a `access_id`, `session_id` y `credential_version`.
 - El middleware compara el slug de la URL con el claim firmado.
-- Cookie `HttpOnly`, `Secure`, `SameSite=Strict`, con Path limitado a `/api/photobook/public/{slug}`.
+- Cookie `photobook_access_v2` (`HttpOnly`, `Secure`, `SameSite=Strict`), con Path limitado a `/api/photobook/public/{slug}`.
 - Rate limit en las rutas públicas; el bloqueo de intentos continúa en PostgreSQL.
 - El portal sólo expone login, logout y lectura de galería.
 - Nginx devuelve 404 para el resto de rutas `/api/` en el host `pb`; las rutas administrativas siguen en el host `agency`.
