@@ -21,6 +21,28 @@ function MetricCard({ title, value, detail, icon: Icon, progress, tone = 'primar
   return <div className="col-12 col-sm-6 col-xl-3"><section className="card h-100 border-0 shadow-sm server-metric-card"><div className="card-body p-3 p-lg-4"><div className="d-flex justify-content-between align-items-start gap-3"><div className="min-w-0"><div className="text-secondary small fw-semibold mb-2">{title}</div><div className="h3 fw-bold mb-1 text-truncate">{value}</div><div className="text-secondary small text-truncate">{detail}</div></div><span className={`server-metric-icon bg-${tone}-subtle text-${tone}`}><Icon size={20} /></span></div>{Number.isFinite(progress) && <div className="progress mt-3" role="progressbar" aria-valuenow={progress} aria-valuemin="0" aria-valuemax="100"><div className={`progress-bar bg-${tone}`} style={{ width: `${percent(progress)}%` }} /></div>}</div></section></div>;
 }
 
+function PhotobookStorageCard({ storage }) {
+  const mounted = storage?.mounted === true;
+  const available = storage?.available === true;
+  const usage = storage?.percent;
+  const tone = !mounted ? 'danger' : !available ? 'secondary' : usage >= 90 ? 'danger' : usage >= 80 ? 'warning' : 'success';
+  const status = !mounted ? 'Disco no montado' : !available ? 'Métricas no disponibles' : usage >= 90 ? 'Espacio crítico' : usage >= 80 ? 'Espacio bajo' : 'Operativo';
+  return <div className="col-12"><section className="card border-0 shadow-sm server-photobook-storage-card"><div className="card-body p-3 p-lg-4">
+    <div className="d-flex flex-column flex-md-row justify-content-between gap-3 mb-3">
+      <div className="d-flex align-items-center gap-3"><span className="server-metric-icon bg-primary-subtle text-primary"><HardDrive size={20} /></span><div><h2 className="h6 fw-bold mb-1">Almacenamiento Photobook</h2><div className="small text-secondary">Disco dedicado para fotografías</div></div></div>
+      <span className={`badge rounded-pill align-self-start text-bg-${tone}`}>{status}</span>
+    </div>
+    {available ? <>
+      <div className="d-flex flex-wrap align-items-end justify-content-between gap-2 mb-2">
+        <div><div className="h3 fw-bold mb-0">{usage.toFixed(1)}% <span className="fs-6 fw-normal text-secondary">utilizado</span></div><div className="small text-secondary">{formatBytes(storage.usedBytes)} usados de {formatBytes(storage.totalBytes)}</div></div>
+        <div className="text-md-end"><div className="h5 fw-bold mb-0">{formatBytes(storage.freeBytes)}</div><div className="small text-secondary">disponibles</div></div>
+      </div>
+      <div className="progress server-storage-progress" role="progressbar" aria-label="Uso del almacenamiento Photobook" aria-valuenow={percent(usage)} aria-valuemin="0" aria-valuemax="100"><div className={`progress-bar bg-${tone}`} style={{ width: `${percent(usage)}%` }} /></div>
+    </> : <div className={`alert alert-${mounted ? 'warning' : 'danger'} mb-0`}>{mounted ? 'El disco está montado, pero no se pudieron leer sus métricas.' : 'No se detectó el montaje del disco Photobook. Verifica el volumen y su montaje en el servidor.'}</div>}
+    <div className="d-flex flex-wrap gap-2 justify-content-between small text-secondary mt-3"><span>Montaje: <code>{storage?.mountPoint || '/mnt/photobook-storage'}</code></span><span>{storage?.device || 'Dispositivo no detectado'}{storage?.filesystem ? ` · ${storage.filesystem}` : ''}</span></div>
+  </div></section></div>;
+}
+
 export default function ServerMonitoringPage() {
   const [metrics, setMetrics] = useState(null);
   const [error, setError] = useState('');
@@ -54,6 +76,7 @@ export default function ServerMonitoringPage() {
         <MetricCard title="Almacenamiento" value={`${host.disk.percent?.toFixed(1) ?? '—'}%`} detail={`${formatBytes(host.disk.freeBytes)} disponibles`} icon={HardDrive} progress={host.disk.percent} tone="warning" />
         <MetricCard title="Tiempo activo" value={formatDuration(host.uptimeSeconds)} detail={host.hostname || 'Servidor'} icon={Timer} tone="success" />
       </div>
+      <div className="row g-3 mb-4"><PhotobookStorageCard storage={host.photobookStorage} /></div>
       <div className="row g-3 mb-4">
         <div className="col-12 col-xl-4"><section className="card h-100 border-0 shadow-sm"><div className="card-body p-3 p-lg-4"><div className="d-flex align-items-center gap-2 mb-3"><Network size={18} className="text-primary" /><h2 className="h6 fw-bold mb-0">Tráfico de red</h2></div><div className="row g-3"><div className="col-6"><div className="text-secondary small mb-1">Entrada</div><div className="h5 fw-bold mb-0">{formatBytes(host.network?.rxBytesPerSecond)}/s</div></div><div className="col-6"><div className="text-secondary small mb-1">Salida</div><div className="h5 fw-bold mb-0">{formatBytes(host.network?.txBytesPerSecond)}/s</div></div></div><div className="small text-secondary mt-3">{host.platform} · {host.architecture}</div></div></section></div>
         <div className="col-12 col-xl-8"><section className="card h-100 border-0 shadow-sm"><div className="card-body p-3 p-lg-4"><div className="d-flex align-items-center justify-content-between gap-2 mb-3"><div className="d-flex align-items-center gap-2"><Server size={18} className="text-primary" /><h2 className="h6 fw-bold mb-0">Contenedores Docker</h2></div><span className="badge text-bg-light border">{running} / {containers.length} activos</span></div>{!metrics.docker.available && <div className="alert alert-warning mb-0">No se pudo consultar Docker. Las métricas del host siguen disponibles.</div>}{metrics.docker.available && <div className="table-responsive"><table className="table table-hover align-middle mb-0 server-containers-table"><thead><tr><th>Servicio</th><th>Estado</th><th className="text-end">CPU</th><th className="text-end">RAM</th></tr></thead><tbody>{containers.map((container) => <tr key={container.id}><td><div className="fw-semibold text-truncate server-container-name">{container.name || container.id}</div><div className="small text-secondary text-truncate server-container-image">{container.image}</div></td><td><span className={`badge rounded-pill ${container.state === 'running' ? 'text-bg-success' : 'text-bg-secondary'}`}>{container.state === 'running' ? 'En ejecución' : container.state}</span></td><td className="text-end text-nowrap">{container.cpuPercent == null ? '—' : `${container.cpuPercent.toFixed(1)}%`}</td><td className="text-end text-nowrap">{container.memory ? formatBytes(container.memory.usedBytes) : '—'}</td></tr>)}</tbody></table></div>}</div></section></div>
