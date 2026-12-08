@@ -62,7 +62,8 @@ export default function App() {
       .catch(() => setStatus('anonymous'));
   }, []);
   if (window.location.hostname === 'pb.jlcreativestudio.agency') {
-    if (!/^\\/\\d{13}\\/(login|gallery)$/.test(window.location.pathname)) {
+    const portalPath = window.location.pathname.split('/').filter(Boolean);
+    if (portalPath.length !== 2 || !/^\d{13}$/.test(portalPath[0]) || !['login', 'gallery'].includes(portalPath[1])) {
       return <main className="photobook-portal-screen"><section className="photobook-portal-login"><span className="eyebrow">GALERÍA PRIVADA</span><h1>Enlace no válido</h1><p>Verifica que hayas abierto el enlace completo que te compartió tu fotógrafo.</p></section></main>;
     }
     return <Suspense fallback={<div className="page-loading">Cargando Photobook…</div>}><Routes>
