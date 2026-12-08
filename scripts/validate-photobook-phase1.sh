@@ -68,6 +68,10 @@ echo "[3c/5] Aplicando migración de enlaces públicos y contraseña corta..."
 docker exec -i "$CONTAINER" psql -v ON_ERROR_STOP=1 -U app_user -d photobook_validation \
   < "$SQL_DIR/postgresql-photobook-public-links.sql"
 
+echo "[3d/5] Aplicando migración de portada..."
+docker exec -i "$CONTAINER" psql -v ON_ERROR_STOP=1 -U app_user -d photobook_validation \
+  < "$SQL_DIR/postgresql-photobook-cover.sql"
+
 echo "[4/5] Simulando los grants generales actuales y la excepción Photobook del inicializador..."
 docker exec -i "$CONTAINER" psql -v ON_ERROR_STOP=1 -U app_user -d photobook_validation <<'SQL'
 GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO ai_marketing_app;
@@ -82,12 +86,14 @@ REVOKE EXECUTE ON FUNCTION public.usp_photobook_access(varchar, uuid, uuid, uuid
 REVOKE EXECUTE ON FUNCTION public.usp_photobook_photo(varchar, uuid, uuid, uuid, varchar, varchar, varchar, bigint, integer, integer, integer) FROM PUBLIC, ai_marketing_app;
 REVOKE EXECUTE ON FUNCTION public.usp_photobook_gallery(varchar, uuid, uuid, integer, uuid) FROM PUBLIC, ai_marketing_app;
 REVOKE EXECUTE ON FUNCTION public.usp_photobook_photo_order(varchar, uuid, uuid, uuid[]) FROM PUBLIC, ai_marketing_app;
+REVOKE EXECUTE ON FUNCTION public.usp_photobook_cover(varchar, uuid, uuid, uuid, varchar) FROM PUBLIC, ai_marketing_app;
 
 GRANT EXECUTE ON FUNCTION public.usp_photobook_session(varchar, uuid, uuid, varchar, text, date, varchar, varchar, varchar, boolean, boolean) TO ai_marketing_app;
 GRANT EXECUTE ON FUNCTION public.usp_photobook_access(varchar, uuid, uuid, uuid, varchar, varchar, timestamptz, integer, integer, integer) TO ai_marketing_app;
 GRANT EXECUTE ON FUNCTION public.usp_photobook_photo(varchar, uuid, uuid, uuid, varchar, varchar, varchar, bigint, integer, integer, integer) TO ai_marketing_app;
 GRANT EXECUTE ON FUNCTION public.usp_photobook_gallery(varchar, uuid, uuid, integer, uuid) TO ai_marketing_app;
 GRANT EXECUTE ON FUNCTION public.usp_photobook_photo_order(varchar, uuid, uuid, uuid[]) TO ai_marketing_app;
+GRANT EXECUTE ON FUNCTION public.usp_photobook_cover(varchar, uuid, uuid, uuid, varchar) TO ai_marketing_app;
 SQL
 
 echo "[4b/5] Ejecutando el ciclo administrativo, portal y auditoría como runtime..."
@@ -137,6 +143,23 @@ FROM public.usp_photobook_photo(
   'list', '11111111-1111-4111-8111-111111111111', NULL, :'session_id',
   NULL, NULL, NULL, NULL, NULL, NULL, 0
 ) AS f(result);
+
+SELECT * FROM public.usp_photobook_cover('set', '11111111-1111-4111-8111-111111111111', :'session_id', :'photo_id_2', NULL);
+SELECT 1 / CASE WHEN count(*) = 1 THEN 1 ELSE 0 END AS public_cover_assertion
+FROM public.usp_photobook_cover('public_get', NULL, NULL, NULL, :'created_slug')
+WHERE result->>'object_key' = 'photobook/validation-2.png';
+
+DO $cover_delete_guard$
+BEGIN
+  BEGIN
+    PERFORM * FROM public.usp_photobook_photo('delete', '11111111-1111-4111-8111-111111111111', :'photo_id_2', NULL, NULL, NULL, NULL, NULL, NULL, NULL, 0);
+    RAISE EXCEPTION 'Expected selected cover deletion to fail';
+  EXCEPTION WHEN SQLSTATE '23503' THEN NULL;
+  END;
+END;
+$cover_delete_guard$;
+
+SELECT * FROM public.usp_photobook_cover('clear', '11111111-1111-4111-8111-111111111111', :'session_id', NULL, NULL);
 
 SELECT result->>'photo_id' AS photo_id_3
 FROM public.usp_photobook_photo(
@@ -209,6 +232,9 @@ docker exec -i "$CONTAINER" psql -v ON_ERROR_STOP=1 -U app_user -d photobook_val
 
 docker exec -i "$CONTAINER" psql -v ON_ERROR_STOP=1 -U app_user -d photobook_validation \
   < "$SQL_DIR/validate-photobook-public-links.sql"
+
+docker exec -i "$CONTAINER" psql -v ON_ERROR_STOP=1 -U app_user -d photobook_validation \\
+  < "$SQL_DIR/validate-photobook-cover.sql"
 
 docker exec -i "$CONTAINER" psql -v ON_ERROR_STOP=1 -U app_user -d photobook_validation <<'SQL'
 SET ROLE ai_marketing_app;
