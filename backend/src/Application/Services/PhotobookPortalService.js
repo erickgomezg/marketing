@@ -4,7 +4,7 @@ export class PhotobookPortalService {
   }
 
   async login(publicSlug, password) {
-    const validSlug = typeof publicSlug === 'string' && /^\d{13}$/.test(publicSlug);
+    const validSlug = typeof publicSlug === 'string' && /^\\d{13}$/.test(publicSlug);
     const validPassword = typeof password === 'string' && /^[a-z0-9]{10}$/.test(password) && /[a-z]/.test(password) && /[0-9]/.test(password);
     const candidatePassword = typeof password === 'string' && password.length <= 256 ? password : 'invalidpass';
     const access = validSlug ? await this.repository.lookupAccess(publicSlug) : null;
@@ -25,10 +25,14 @@ export class PhotobookPortalService {
   async getPublicCover(publicSlug) {
     const cover = await this.repository.getPublicCover(publicSlug);
     if (!cover) throw Object.assign(new Error('Gallery not found'), { code: 'PHOTOBOOK_NOT_FOUND' });
-    return { title: cover.title, coverPhoto: cover.object_key ? {
-      filename: cover.original_filename, contentType: cover.content_type,
-      url: await this.storage.presignedGet(cover.object_key, 120),
-    } : null };
+    return {
+      title: cover.title,
+      description: cover.description || '',
+      coverPhoto: cover.object_key ? {
+        filename: cover.original_filename, contentType: cover.content_type,
+        url: await this.storage.presignedGet(cover.object_key, 120),
+      } : null,
+    };
   }
   async listGallery(claims) {
     const rows = await this.repository.listGallery(claims);
