@@ -1,5 +1,6 @@
 import os from 'node:os';
 import fs from 'node:fs/promises';
+import http from 'node:http';
 
 const PORT = Number(process.env.PORT || 3200);
 const PROC = '/host/proc';
