@@ -6,7 +6,7 @@ export class PostgresPhotobookRepository {
   async createSession(values) {
     return first(await executeFunction('usp_photobook_session', [
       'create', values.actorUserId, null, values.title, values.description,
-      values.eventDate, null, values.username, values.passwordHash, false, false,
+      values.eventDate, null, values.publicSlug, values.passwordHash, false, false,
     ]));
   }
 
