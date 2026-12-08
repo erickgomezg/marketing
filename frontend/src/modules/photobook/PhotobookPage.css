@@ -1,26 +1,292 @@
-.photobook-page { display: flex; flex-direction: column; gap: 22px; }
-.photobook-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 16px; }
-.photobook-session-card { display: flex; flex-direction: column; gap: 13px; min-width: 0; }
-.photobook-session-top, .photobook-session-meta, .photobook-session-actions { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-.photobook-session-icon { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; background: var(--surface-secondary, #f1f5f9); color: var(--text-primary, #334155); }
-.photobook-session-card h2 { margin: 0; font-size: 17px; }
-.photobook-session-card p { margin: 0; color: var(--text-secondary, #64748b); font-size: 13px; line-height: 1.5; }
-.photobook-status { padding: 5px 9px; border-radius: 20px; background: #eef2f7; color: #475569; font-size: 11px; font-weight: 700; }
-.photobook-status.status-active { background: #dcfce7; color: #166534; }
-.photobook-status.status-archived { background: #f1f5f9; color: #64748b; }
-.photobook-session-meta { justify-content: flex-start; flex-wrap: wrap; color: var(--text-secondary, #64748b); font-size: 12px; }
-.photobook-session-meta span { display: inline-flex; align-items: center; gap: 5px; }
-.photobook-session-actions { justify-content: flex-end; padding-top: 8px; border-top: 1px solid var(--border-color, #e2e8f0); }
-.photobook-session-actions .button-secondary { margin-right: auto; }
-.photobook-session-actions .danger { color: #b91c1c; }
-.photobook-empty { display: grid; justify-items: center; gap: 12px; padding: 48px 20px; text-align: center; }
-.photobook-empty h2, .photobook-empty p { margin: 0; }
-.photobook-empty p { color: var(--text-secondary, #64748b); }
-.photobook-credentials { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding: 18px; border: 1px solid #86bca0; border-radius: 14px; background: #f0fdf4; }
-.photobook-credentials > div:first-child { grid-column: 1 / -1; }
-.photobook-credentials p { margin: 5px 0 0; color: #166534; font-size: 13px; }
-.photobook-credentials label { display: grid; gap: 6px; color: #166534; font-size: 12px; font-weight: 700; }
-.photobook-credentials input { width: 100%; min-width: 0; padding: 10px; border: 1px solid #bbd8c7; border-radius: 8px; background: white; color: #14532d; font: 13px ui-monospace, monospace; }
-.photobook-credential-actions { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; }
-.photobook-credential-actions .button-secondary { display: inline-flex; align-items: center; gap: 7px; }
-@media (max-width: 640px) { .photobook-credentials { grid-template-columns: 1fr; } .photobook-credentials > div:first-child, .photobook-credential-actions { grid-column: auto; } }
+.photobook-page {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  min-width: 0;
+  width: 100%;
+}
+
+.photobook-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 310px), 1fr));
+  align-items: stretch;
+  gap: 18px;
+  width: 100%;
+  min-width: 0;
+}
+
+.photobook-session-card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+  width: 100%;
+  height: 100%;
+  box-sizing: border-box;
+  overflow: hidden;
+}
+
+.photobook-session-top,
+.photobook-session-meta,
+.photobook-session-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.photobook-session-top {
+  justify-content: space-between;
+}
+
+.photobook-session-icon {
+  display: grid;
+  place-items: center;
+  flex: 0 0 40px;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background: var(--surface-secondary, #f1f5f9);
+  color: var(--text-primary, #334155);
+}
+
+.photobook-session-card h2 {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: 18px;
+  line-height: 1.35;
+}
+
+.photobook-session-card > p {
+  margin: 0;
+  min-width: 0;
+  color: var(--text-secondary, #64748b);
+  font-size: 13px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.photobook-status {
+  flex: 0 0 auto;
+  max-width: 100%;
+  padding: 6px 11px;
+  border-radius: 20px;
+  background: #eef2f7;
+  color: #475569;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.photobook-status.status-active {
+  background: #dcfce7;
+  color: #166534;
+}
+
+.photobook-status.status-archived {
+  background: #f1f5f9;
+  color: #64748b;
+}
+
+.photobook-session-meta {
+  flex-wrap: wrap;
+  color: var(--text-secondary, #64748b);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.photobook-session-meta span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.photobook-session-meta span svg {
+  flex: 0 0 auto;
+}
+
+.photobook-session-meta span:last-child {
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.photobook-session-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  align-items: stretch;
+  gap: 8px;
+  margin-top: auto;
+  padding-top: 12px;
+  border-top: 1px solid var(--border-color, #e2e8f0);
+}
+
+.photobook-session-actions .button-secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  flex: 1 1 145px;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 42px;
+  margin: 0;
+  padding: 9px 12px;
+  white-space: normal;
+  text-align: center;
+  line-height: 1.25;
+}
+
+.photobook-session-actions .button-secondary svg {
+  flex: 0 0 auto;
+}
+
+.photobook-session-actions .icon-button {
+  flex: 0 0 42px;
+  width: 42px;
+  min-width: 42px;
+  height: 42px;
+}
+
+.photobook-session-actions .danger {
+  color: #b91c1c;
+}
+
+.photobook-empty {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  padding: 48px 20px;
+  text-align: center;
+}
+
+.photobook-empty h2,
+.photobook-empty p {
+  margin: 0;
+}
+
+.photobook-empty p {
+  color: var(--text-secondary, #64748b);
+}
+
+.photobook-credentials {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  min-width: 0;
+  padding: 18px;
+  border: 1px solid #86bca0;
+  border-radius: 14px;
+  background: #f0fdf4;
+  box-sizing: border-box;
+}
+
+.photobook-credentials > div:first-child {
+  grid-column: 1 / -1;
+}
+
+.photobook-credentials p {
+  margin: 5px 0 0;
+  color: #166534;
+  font-size: 13px;
+}
+
+.photobook-credentials label {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  color: #166534;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.photobook-credentials input {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  padding: 10px;
+  border: 1px solid #bbd8c7;
+  border-radius: 8px;
+  background: white;
+  color: #14532d;
+  font: 13px ui-monospace, monospace;
+}
+
+.photobook-credential-actions {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-width: 0;
+}
+
+.photobook-credential-actions .button-secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  max-width: 100%;
+}
+
+@media (max-width: 640px) {
+  .photobook-page {
+    gap: 16px;
+  }
+
+  .photobook-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+  }
+
+  .photobook-session-card {
+    gap: 12px;
+  }
+
+  .photobook-session-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: stretch;
+    gap: 8px;
+  }
+
+  .photobook-session-actions .button-secondary {
+    width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+    padding-inline: 9px;
+  }
+
+  .photobook-session-actions .icon-button {
+    justify-self: start;
+  }
+
+  .photobook-credentials {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 14px;
+  }
+
+  .photobook-credentials > div:first-child,
+  .photobook-credential-actions {
+    grid-column: auto;
+  }
+
+  .photobook-credential-actions {
+    justify-content: flex-start;
+  }
+}
+
+@media (max-width: 360px) {
+  .photobook-session-actions {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .photobook-session-actions .icon-button {
+    justify-self: stretch;
+    width: 100%;
+  }
+}
