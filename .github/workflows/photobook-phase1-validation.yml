@@ -82,7 +82,7 @@ jobs:
         run: docker compose config --quiet
 
       - name: Test Photobook administration service
-        run: node --test backend/src/Application/Services/PhotobookAdministrationService.test.js backend/src/Application/Services/PhotobookPhotoService.test.js backend/src/Application/Services/PhotobookPortalService.test.js backend/src/Infrastructure/Security/PhotobookPortalTokenService.test.js
+        run: node --test backend/src/Application/Services/PhotobookAdministrationService.test.js backend/src/Application/Services/PhotobookPhotoService.test.js backend/src/Application/Services/PhotobookPortalService.test.js backend/src/Infrastructure/Security/PhotobookPortalTokenService.test.js backend/src/Presentation/Routes/photobookPortalRoutes.test.js
 
       - name: Check validation script syntax
         run: bash -n scripts/validate-photobook-phase1.sh
