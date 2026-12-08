@@ -43,7 +43,7 @@ GRANT EXECUTE ON FUNCTION public.usp_photobook_cover(varchar,uuid,uuid,uuid,varc
 
 -- Evita dejar una portada apuntando a una fotografía eliminada lógicamente.
 CREATE OR REPLACE FUNCTION public.trg_photobook_prevent_cover_delete()
-RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,pg_temp AS $
+RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,pg_temp AS $cover_guard$
 BEGIN
   IF NEW.deleted_at IS NOT NULL AND OLD.deleted_at IS NULL
      AND EXISTS (SELECT 1 FROM public.photobook_session
@@ -51,7 +51,7 @@ BEGIN
     RAISE EXCEPTION USING ERRCODE='23503', MESSAGE='Select another cover before deleting this photo';
   END IF;
   RETURN NEW;
-END; $;
+END; $cover_guard$;
 ALTER FUNCTION public.trg_photobook_prevent_cover_delete() OWNER TO photobook_owner;
 REVOKE ALL ON FUNCTION public.trg_photobook_prevent_cover_delete() FROM PUBLIC;
 DROP TRIGGER IF EXISTS photobook_prevent_cover_delete ON public.photobook_photo;
