@@ -308,3 +308,13 @@ No se autoriza despliegue por el mero hecho de que el bundle compile. Se requier
 - Los gestos continuos de los sliders ahora generan una sola entrada de historial al terminar el gesto, en lugar de consumir múltiples estados durante cada movimiento; la vista previa sigue actualizándose en tiempo real y se soporta teclado.
 - Se mantiene Canvas como motor temporal; no se agregó dependencia ni se conectó el editor a Photobook.
 - **Estado de calidad:** zoom, helpers puros, modelo de operaciones y pruebas están publicados en `dev` (commits `bb97e9c`, `4e7d975`, `e6a2d81`, `57509e9`, `a74a2f3`, `493a84e`, `0048ef4`, `18793a3`, `5e510ac`, `cbfefb5`, `291cb1f`). Se ejecutaron localmente las nueve pruebas del modelo puro en un entorno Node aislado: 9/9 aprobadas. Esta ejecución valida el modelo copiado desde el contenido de `dev`, pero no sustituye correr `npm run test:unit` en el checkout completo. Build, lint y validación visual/manual siguen pendientes. No recomendar despliegue hasta ejecutar la puerta de calidad descrita arriba.
+
+
+### Hardening de exportación y zoom — siguiente iteración del hito 2
+
+- Se extrajeron helpers puros para calcular las dimensiones de salida según la rotación (0°, 90°, 180° y 270°) y validar que el resultado de exportación sea un Blob no vacío con MIME image/png.
+- Antes de exportar, el componente comprueba que el canvas tenga dimensiones positivas y coincida con las dimensiones esperadas del documento y su rotación.
+- La exportación maneja la ausencia de canvas.toBlob, errores síncronos, Blob nulo/vacío o MIME inesperado y fallos al iniciar la descarga; en esos casos informa al usuario y no presenta el archivo como exportado.
+- El zoom mínimo se redujo a 1 % para permitir ajustar fotografías de dimensiones grandes con mayor precisión.
+- Se añadieron pruebas unitarias para dimensiones con rotación y validación de Blob PNG.
+- **Validación pendiente:** ejecutar npm run test:unit, build, lint y pruebas manuales en el checkout completo. La lógica pura añadida aún debe validarse en el entorno real del frontend; no autoriza despliegue por sí sola.
