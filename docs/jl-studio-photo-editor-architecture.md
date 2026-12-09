@@ -299,8 +299,10 @@ No se autoriza despliegue por el mero hecho de que el bundle compile. Se requier
 - Se incorporó historial local de edición con deshacer/rehacer, limitado a 51 estados para acotar memoria.
 - El historial registra ajustes, presets y transformaciones (rotación y volteo); al abrir una imagen nueva se reinicia para no mezclar documentos.
 - Se incorporó comparación alternable entre la imagen original y la vista editada. La comparación no altera el original ni la exportación.
+- Se añadieron controles de zoom (acercar, alejar, 100 % y ajustar al espacio disponible), con recálculo al cambiar el tamaño del área de trabajo y dimensiones visuales basadas en la orientación de la imagen.
 - Se corrigió el cálculo del índice del historial al truncar estados y al crear una edición después de deshacer; cada snapshot conserva una copia independiente de los ajustes.
 - Se reforzó el ciclo de vida de las imágenes: los eventos de carga obsoletos no pueden reemplazar el documento activo, los object URLs se liberan al cambiar/desmontar y la descarga revoca su URL después de iniciar la descarga.
 - Se añadió una comprobación defensiva del contexto 2D antes de dibujar.
+- Se extrajeron las funciones puras de estado/historial y normalización de presets a `photoEditorModel.js`; se agregaron pruebas con `node:test` para ramificación tras undo, límite de historial, copia de snapshots y rangos de presets. Comando: `npm run test:unit` desde `frontend/`.
 - Se mantiene Canvas como motor temporal; no se agregó dependencia ni se conectó el editor a Photobook.
-- **Estado de calidad:** correcciones de robustez publicadas en `dev` (commit `99caf3f`); todavía no hay build/lint ni pruebas manuales de esta iteración. No recomendar despliegue hasta ejecutar la puerta de calidad descrita arriba.
+- **Estado de calidad:** zoom, helpers puros y pruebas unitarias ya están publicados en `dev` (commits `bb97e9c`, `4e7d975`, `e6a2d81`, `57509e9`, `a74a2f3`, `493a84e`). Las pruebas están creadas, pero aún no se han ejecutado; build, lint y validación manual siguen pendientes. No recomendar despliegue hasta ejecutar la puerta de calidad descrita arriba.
