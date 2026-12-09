@@ -3,7 +3,7 @@ import {
   Download, FlipHorizontal, ImagePlus, RotateCcw, RotateCw, SlidersHorizontal,
   Sparkles, Save, Search, X, Check, ZoomIn, ZoomOut, Maximize2,
 } from 'lucide-react';
-import { INITIAL_ADJUSTMENTS, appendEditHistory, normalizeParameters } from './photoEditorModel.js';
+import { INITIAL_ADJUSTMENTS, appendEditHistory, applyEditOperation, normalizeParameters } from './photoEditorModel.js';
 import './PhotoEditorPage.css';
 
 const PRESET_STORAGE_KEY = 'jl-photo-editor-presets-v1';
@@ -32,6 +32,7 @@ function readSavedPresets() {
 export default function PhotoEditorPage() {
   const canvasRef = useRef(null);
   const canvasWrapRef = useRef(null);
+  const adjustmentDraftRef = useRef(null);
   const [imageUrl, setImageUrl] = useState('');
   const [image, setImage] = useState(null);
   const [fileName, setFileName] = useState('');
@@ -194,12 +195,36 @@ export default function PhotoEditorPage() {
     setNotice('Se restauró la edición siguiente.');
   };
 
+  const beginAdjustment = (key) => {
+    if (!adjustmentDraftRef.current || adjustmentDraftRef.current.key !== key) {
+      adjustmentDraftRef.current = { key, initialValue: adjustments[key], adjustments: { ...adjustments } };
+    }
+  };
+
   const updateAdjustment = (key, value) => {
-    commitEdit({ rotation, flipX, adjustments: { ...adjustments, [key]: Number(value) } });
+    beginAdjustment(key);
+    const nextValue = Number(value);
+    adjustmentDraftRef.current = {
+      ...adjustmentDraftRef.current,
+      adjustments: { ...adjustmentDraftRef.current.adjustments, [key]: nextValue },
+    };
+    setAdjustments((current) => ({ ...current, [key]: nextValue }));
+  };
+
+  const finishAdjustment = () => {
+    const draft = adjustmentDraftRef.current;
+    if (!draft) return;
+    adjustmentDraftRef.current = null;
+    if (draft.adjustments[draft.key] === draft.initialValue) return;
+    const next = applyEditOperation(
+      { rotation, flipX, adjustments: draft.adjustments },
+      { type: 'set-adjustment', key: draft.key, value: draft.adjustments[draft.key] },
+    );
+    commitEdit(next);
   };
 
   const applyPreset = (preset) => {
-    commitEdit({ rotation, flipX, adjustments: normalizeParameters(preset.parameters) }, preset.id);
+    commitEdit(applyEditOperation({ rotation, flipX, adjustments }, { type: 'apply-preset', parameters: preset.parameters }), preset.id);
     setNotice(`Preset “${preset.name}” aplicado. Puedes seguir ajustándolo sin modificar el preset.`);
   };
 
@@ -251,7 +276,7 @@ export default function PhotoEditorPage() {
   };
 
   const reset = () => {
-    commitEdit({ rotation: 0, flipX: false, adjustments: INITIAL_ADJUSTMENTS });
+    commitEdit(applyEditOperation({ rotation, flipX, adjustments }, { type: 'reset' }));
     setNotice('Ajustes restablecidos.');
   };
 
@@ -282,9 +307,9 @@ export default function PhotoEditorPage() {
           <button type="button" className="jl-editor-tool" onClick={undoEdit} disabled={!image || historyIndex === 0}><RotateCcw size={17} />Deshacer</button>
           <button type="button" className="jl-editor-tool" onClick={redoEdit} disabled={!image || historyIndex >= history.length - 1}><RotateCw size={17} />Rehacer</button>
           <div className="jl-editor-inspector-divider" />
-          <button type="button" className="jl-editor-tool" onClick={() => commitEdit({ rotation: (rotation + 270) % 360, flipX, adjustments })} disabled={!image}><RotateCcw size={17} />Girar izquierda</button>
-          <button type="button" className="jl-editor-tool" onClick={() => commitEdit({ rotation: (rotation + 90) % 360, flipX, adjustments })} disabled={!image}><RotateCw size={17} />Girar derecha</button>
-          <button type="button" className={`jl-editor-tool ${flipX ? 'is-active' : ''}`} onClick={() => commitEdit({ rotation, flipX: !flipX, adjustments })} disabled={!image}><FlipHorizontal size={17} />Voltear</button>
+          <button type="button" className="jl-editor-tool" onClick={() => commitEdit(applyEditOperation({ rotation, flipX, adjustments }, { type: 'rotate', degrees: -90 }))} disabled={!image}><RotateCcw size={17} />Girar izquierda</button>
+          <button type="button" className="jl-editor-tool" onClick={() => commitEdit(applyEditOperation({ rotation, flipX, adjustments }, { type: 'rotate', degrees: 90 }))} disabled={!image}><RotateCw size={17} />Girar derecha</button>
+          <button type="button" className={`jl-editor-tool ${flipX ? 'is-active' : ''}`} onClick={() => commitEdit(applyEditOperation({ rotation, flipX, adjustments }, { type: 'flip-horizontal' }))} disabled={!image}><FlipHorizontal size={17} />Voltear</button>
         </div>
         <div className="jl-editor-tool-group">
           <div className="jl-editor-panel-title"><SlidersHorizontal size={17} /><span>Ajustes de imagen</span></div>
@@ -294,7 +319,20 @@ export default function PhotoEditorPage() {
             ['saturation', 'Saturación'],
           ].map(([key, label]) => <label className="jl-editor-slider" key={key}>
             <span>{label}<output>{adjustments[key]}%</output></span>
-            <input type="range" min="0" max="200" value={adjustments[key]} disabled={!image} onChange={(event) => updateAdjustment(key, event.target.value)} />
+            <input
+              type="range"
+              min="0"
+              max="200"
+              value={adjustments[key]}
+              disabled={!image}
+              onPointerDown={() => beginAdjustment(key)}
+              onPointerUp={finishAdjustment}
+              onPointerCancel={finishAdjustment}
+              onKeyDown={() => beginAdjustment(key)}
+              onKeyUp={finishAdjustment}
+              onBlur={finishAdjustment}
+              onChange={(event) => updateAdjustment(key, event.target.value)}
+            />
           </label>)}
           <button className="jl-editor-reset" type="button" onClick={reset} disabled={!image}>Restablecer ajustes</button>
           <button className="jl-editor-save-preset" type="button" onClick={() => setShowSavePreset(true)} disabled={!image}><Save size={15} /> Guardar como preset</button>
