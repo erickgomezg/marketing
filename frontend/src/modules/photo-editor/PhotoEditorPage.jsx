@@ -3,7 +3,7 @@ import {
   Download, FlipHorizontal, ImagePlus, RotateCcw, RotateCw, SlidersHorizontal,
   Sparkles, Save, Search, X, Check, ZoomIn, ZoomOut, Maximize2,
 } from 'lucide-react';
-import { INITIAL_ADJUSTMENTS, appendEditHistory, applyEditOperation, normalizeParameters } from './photoEditorModel.js';
+import { INITIAL_ADJUSTMENTS, appendEditHistory, applyEditOperation, getOutputDimensions, normalizeParameters, validateExportBlob } from './photoEditorModel.js';
 import './PhotoEditorPage.css';
 
 const PRESET_STORAGE_KEY = 'jl-photo-editor-presets-v1';
@@ -115,7 +115,7 @@ export default function PhotoEditorPage() {
     const availableWidth = Math.max(1, canvasWrapRef.current.clientWidth - 36);
     const availableHeight = Math.max(1, canvasWrapRef.current.clientHeight - 36);
     const fittedZoom = Math.min(1, availableWidth / imageWidth, availableHeight / imageHeight);
-    setZoom(Math.max(0.1, Math.min(3, fittedZoom)));
+    setZoom(Math.max(0.01, Math.min(3, fittedZoom)));
   }, [image, rotation]);
 
   useEffect(() => {
@@ -258,21 +258,49 @@ export default function PhotoEditorPage() {
   const exportImage = () => {
     const canvas = canvasRef.current;
     if (!canvas || !image) return;
-    canvas.toBlob((blob) => {
-      if (!blob) {
-        setNotice('No fue posible exportar la imagen.');
-        return;
-      }
-      const downloadUrl = URL.createObjectURL(blob);
-      const anchor = document.createElement('a');
-      anchor.href = downloadUrl;
-      anchor.download = `${fileName.replace(/\.[^.]+$/, '') || 'jl-studio-edit'}-edited.png`;
-      document.body.appendChild(anchor);
-      anchor.click();
-      anchor.remove();
-      window.setTimeout(() => URL.revokeObjectURL(downloadUrl), 1000);
-      setNotice('Imagen exportada. El archivo original no fue modificado.');
-    }, 'image/png');
+
+    const dimensions = getOutputDimensions(image.naturalWidth, image.naturalHeight, rotation);
+    if (!dimensions || canvas.width !== dimensions.width || canvas.height !== dimensions.height
+      || canvas.width <= 0 || canvas.height <= 0) {
+      setNotice('No se pudo validar el tamaño de la imagen para exportar. Vuelve a abrirla e inténtalo de nuevo.');
+      return;
+    }
+
+    if (typeof canvas.toBlob !== 'function') {
+      setNotice('Este navegador no permite exportar la imagen en formato PNG.');
+      return;
+    }
+
+    try {
+      canvas.toBlob((blob) => {
+        const validation = validateExportBlob(blob, 'image/png');
+        if (!validation.valid) {
+          const message = validation.reason === 'mime'
+            ? 'El navegador devolvió un formato inesperado. No se descargó el archivo.'
+            : 'No fue posible generar una imagen PNG válida para exportar.';
+          setNotice(message);
+          return;
+        }
+
+        let downloadUrl;
+        try {
+          downloadUrl = URL.createObjectURL(blob);
+          const anchor = document.createElement('a');
+          anchor.href = downloadUrl;
+          anchor.download = (fileName.replace(/\.[^.]+$/, '') || 'jl-studio-edit') + '-edited.png';
+          document.body.appendChild(anchor);
+          anchor.click();
+          anchor.remove();
+          window.setTimeout(() => URL.revokeObjectURL(downloadUrl), 1000);
+          setNotice('Imagen exportada. El archivo original no fue modificado.');
+        } catch {
+          if (downloadUrl) URL.revokeObjectURL(downloadUrl);
+          setNotice('El navegador no pudo iniciar la descarga de la imagen.');
+        }
+      }, 'image/png');
+    } catch {
+      setNotice('Ocurrió un error al preparar la exportación PNG.');
+    }
   };
 
   const reset = () => {
@@ -345,7 +373,7 @@ export default function PhotoEditorPage() {
             <span>{fileName}</span>
             <span>{image.naturalWidth} × {image.naturalHeight}px · {showOriginal ? 'Original' : 'Vista editada'}</span>
             <div className="jl-editor-view-controls" aria-label="Controles de vista">
-              <button type="button" onClick={() => setZoom((value) => Math.max(0.1, Math.round((value - 0.1) * 100) / 100))} disabled={zoom <= 0.1} aria-label="Alejar"><ZoomOut size={15} /></button>
+              <button type="button" onClick={() => setZoom((value) => Math.max(0.01, Math.round((value - 0.1) * 100) / 100))} disabled={zoom <= 0.01} aria-label="Alejar"><ZoomOut size={15} /></button>
               <output aria-live="polite">{Math.round(zoom * 100)}%</output>
               <button type="button" onClick={() => setZoom((value) => Math.min(3, Math.round((value + 0.1) * 100) / 100))} disabled={zoom >= 3} aria-label="Acercar"><ZoomIn size={15} /></button>
               <button type="button" onClick={fitToWorkspace} aria-label="Ajustar a espacio de trabajo"><Maximize2 size={15} /> Ajustar</button>
