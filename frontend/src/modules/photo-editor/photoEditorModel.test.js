@@ -4,9 +4,11 @@ import {
   appendEditHistory,
   applyEditOperation,
   HISTORY_LIMIT,
+  getOutputDimensions,
   INITIAL_ADJUSTMENTS,
   normalizeParameters,
   replayEditOperations,
+  validateExportBlob,
 } from './photoEditorModel.js';
 
 function state(brightness = 100) {
@@ -112,4 +114,29 @@ test('operation replay returns the same state for the same sequence', () => {
   assert.equal(first.rotation, 270);
   assert.equal(first.flipX, true);
   assert.deepEqual(first.adjustments, { brightness: 115, contrast: 105, saturation: 90 });
+});
+
+
+test('output dimensions account for quarter-turn rotations', () => {
+  assert.deepEqual(getOutputDimensions(4000, 3000, 0), { width: 4000, height: 3000 });
+  assert.deepEqual(getOutputDimensions(4000, 3000, 90), { width: 3000, height: 4000 });
+  assert.deepEqual(getOutputDimensions(4000, 3000, 180), { width: 4000, height: 3000 });
+  assert.deepEqual(getOutputDimensions(4000, 3000, 270), { width: 3000, height: 4000 });
+  assert.deepEqual(getOutputDimensions(4000, 3000, -90), { width: 3000, height: 4000 });
+});
+
+test('output dimensions reject invalid dimensions and unsupported angles', () => {
+  assert.equal(getOutputDimensions(0, 3000, 0), null);
+  assert.equal(getOutputDimensions(4000, Number.NaN, 0), null);
+  assert.equal(getOutputDimensions(4000, 3000, 45), null);
+});
+
+test('export validation accepts a non-empty PNG blob', () => {
+  assert.deepEqual(validateExportBlob({ size: 128, type: 'image/png' }), { valid: true, reason: null });
+});
+
+test('export validation rejects missing, empty and unexpected MIME blobs', () => {
+  assert.deepEqual(validateExportBlob(null), { valid: false, reason: 'missing' });
+  assert.deepEqual(validateExportBlob({ size: 0, type: 'image/png' }), { valid: false, reason: 'empty' });
+  assert.deepEqual(validateExportBlob({ size: 128, type: 'image/jpeg' }), { valid: false, reason: 'mime' });
 });
