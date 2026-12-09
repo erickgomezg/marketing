@@ -70,10 +70,22 @@ export default function PhotoEditorPage() {
       return undefined;
     }
     const nextImage = new Image();
-    nextImage.onload = () => setImage(nextImage);
-    nextImage.onerror = () => setNotice('No se pudo abrir esta imagen. Prueba con JPG, PNG o WebP.');
+    let active = true;
+    nextImage.onload = () => {
+      if (active) setImage(nextImage);
+    };
+    nextImage.onerror = () => {
+      if (active) {
+        setImage(null);
+        setNotice('No se pudo abrir esta imagen. Prueba con JPG, PNG o WebP.');
+      }
+    };
     nextImage.src = imageUrl;
-    return () => { nextImage.onload = null; };
+    return () => {
+      active = false;
+      nextImage.onload = null;
+      nextImage.onerror = null;
+    };
   }, [imageUrl]);
 
   const renderImage = useCallback(() => {
@@ -84,6 +96,10 @@ export default function PhotoEditorPage() {
     canvas.width = sideways ? image.naturalHeight : image.naturalWidth;
     canvas.height = sideways ? image.naturalWidth : image.naturalHeight;
     const context = canvas.getContext('2d');
+    if (!context) {
+      setNotice('El navegador no pudo iniciar el lienzo de edición.');
+      return;
+    }
     context.clearRect(0, 0, canvas.width, canvas.height);
     context.save();
     context.translate(canvas.width / 2, canvas.height / 2);
@@ -116,7 +132,6 @@ export default function PhotoEditorPage() {
       event.target.value = '';
       return;
     }
-    if (imageUrl) URL.revokeObjectURL(imageUrl);
     setImage(null);
     setImageUrl(URL.createObjectURL(file));
     setFileName(file.name);
@@ -134,8 +149,12 @@ export default function PhotoEditorPage() {
     setRotation(next.rotation);
     setFlipX(next.flipX);
     setAdjustments(next.adjustments);
-    setHistory((current) => [...current.slice(0, historyIndex + 1), next].slice(-51));
-    setHistoryIndex((current) => Math.min(current + 1, 50));
+    const nextHistory = [...history.slice(0, historyIndex + 1), {
+      ...next,
+      adjustments: { ...next.adjustments },
+    }].slice(-51);
+    setHistory(nextHistory);
+    setHistoryIndex(nextHistory.length - 1);
     setSelectedPreset(presetId);
   };
 
@@ -211,8 +230,10 @@ export default function PhotoEditorPage() {
       const anchor = document.createElement('a');
       anchor.href = downloadUrl;
       anchor.download = `${fileName.replace(/\.[^.]+$/, '') || 'jl-studio-edit'}-edited.png`;
+      document.body.appendChild(anchor);
       anchor.click();
-      URL.revokeObjectURL(downloadUrl);
+      anchor.remove();
+      window.setTimeout(() => URL.revokeObjectURL(downloadUrl), 1000);
       setNotice('Imagen exportada. El archivo original no fue modificado.');
     }, 'image/png');
   };
