@@ -47,6 +47,7 @@ export default function PhotoEditorPage() {
   const [adjustments, setAdjustments] = useState(INITIAL_ADJUSTMENTS);
   const [history, setHistory] = useState([{ rotation: 0, flipX: false, adjustments: INITIAL_ADJUSTMENTS }]);
   const [historyIndex, setHistoryIndex] = useState(0);
+  const [showOriginal, setShowOriginal] = useState(false);
   const [notice, setNotice] = useState('');
   const [savedPresets, setSavedPresets] = useState(readSavedPresets);
   const [selectedPreset, setSelectedPreset] = useState('');
@@ -124,6 +125,7 @@ export default function PhotoEditorPage() {
     setAdjustments(INITIAL_ADJUSTMENTS);
     setHistory([{ rotation: 0, flipX: false, adjustments: INITIAL_ADJUSTMENTS }]);
     setHistoryIndex(0);
+    setShowOriginal(false);
     setSelectedPreset('');
     setNotice('');
   };
@@ -268,8 +270,8 @@ export default function PhotoEditorPage() {
 
       <div className="jl-editor-stage">
         {image ? <>
-          <div className="jl-editor-stage-meta"><span>{fileName}</span><span>{image.naturalWidth} × {image.naturalHeight}px · Vista previa</span></div>
-          <div className="jl-editor-canvas-wrap"><canvas ref={canvasRef} aria-label="Vista previa de la imagen editada" /></div>
+          <div className="jl-editor-stage-meta"><span>{fileName}</span><span>{image.naturalWidth} × {image.naturalHeight}px · {showOriginal ? 'Original' : 'Vista editada'}</span><button type="button" className="jl-editor-compare-toggle" onClick={() => setShowOriginal((value) => !value)} aria-pressed={showOriginal}>{showOriginal ? 'Ver edición' : 'Comparar original'}</button></div>
+          <div className="jl-editor-canvas-wrap"><canvas ref={canvasRef} aria-label="Vista previa de la imagen editada" style={{ display: showOriginal ? 'none' : 'block' }} /><img className="jl-editor-original-compare" src={imageUrl} alt="Comparación con la imagen original" style={{ display: showOriginal ? 'block' : 'none' }} /></div>
         </> : <div className="jl-editor-empty">
           <span className="jl-editor-empty-icon"><ImagePlus size={28} /></span>
           <h2>Comienza con una fotografía</h2>
