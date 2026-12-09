@@ -19,6 +19,7 @@ export function appendEditHistory(history, historyIndex, nextState) {
     rotation: nextState.rotation,
     flipX: nextState.flipX,
     adjustments: { ...nextState.adjustments },
+    ...(nextState.colorSettings ? { colorSettings: nextState.colorSettings } : {}),
   };
   const nextHistory = [...history.slice(0, historyIndex + 1), snapshot].slice(-HISTORY_LIMIT);
   return { history: nextHistory, historyIndex: nextHistory.length - 1 };
@@ -45,8 +46,10 @@ export function applyEditOperation(state, operation) {
       return { ...state, flipX: !state.flipX };
     case 'apply-preset':
       return { ...state, adjustments: normalizeParameters(operation.parameters) };
+    case 'color-settings':
+      return { ...state, colorSettings: operation.settings };
     case 'reset':
-      return { rotation: 0, flipX: false, adjustments: { ...INITIAL_ADJUSTMENTS } };
+      return { rotation: 0, flipX: false, adjustments: { ...INITIAL_ADJUSTMENTS }, ...(state.colorSettings ? { colorSettings: state.colorSettings } : {}) };
     default:
       return state;
   }
