@@ -327,3 +327,12 @@ No se autoriza despliegue por el mero hecho de que el bundle compile. Se requier
 - La creación del object URL se maneja con control de errores; si falla, el documento activo no se reemplaza.
 - Se agregaron pruebas unitarias para archivos válidos, ausentes, vacíos y MIME no soportados.
 - Esta validación de tipo MIME es una defensa de interfaz, no una verificación criptográfica del contenido. La decodificación del navegador continúa siendo necesaria y la validación de firma/tamaño real debe reforzarse en cualquier futura carga al backend.
+
+
+### Ciclo de vida de decodificación — iteración 0.2.2
+
+- La decodificación de la imagen solicita modo asíncrono para evitar trabajo síncrono innecesario durante la carga.
+- Antes de aceptar la imagen en el estado del editor se validan dimensiones positivas y enteros seguros.
+- Si el navegador no puede decodificar el archivo o devuelve dimensiones inválidas, se limpia la referencia al object URL; el efecto de ciclo de vida lo revoca y se limpia el nombre del documento fallido.
+- Se agregaron pruebas unitarias para dimensiones decodificadas válidas e inválidas.
+- No se impone un límite arbitrario de megapíxeles ni se reduce la resolución original; la exportación conserva las dimensiones fuente. El consumo de memoria de imágenes de gran formato sigue requiriendo validación manual en navegadores/dispositivos objetivo.

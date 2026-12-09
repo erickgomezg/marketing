@@ -93,3 +93,14 @@ export function validateImageFile(file) {
   }
   return { valid: true, reason: null };
 }
+
+
+export function validateDecodedImageDimensions(width, height) {
+  const imageWidth = Number(width);
+  const imageHeight = Number(height);
+  if (!Number.isSafeInteger(imageWidth) || !Number.isSafeInteger(imageHeight)
+    || imageWidth <= 0 || imageHeight <= 0) {
+    return { valid: false, reason: 'dimensions' };
+  }
+  return { valid: true, reason: null, width: imageWidth, height: imageHeight };
+}

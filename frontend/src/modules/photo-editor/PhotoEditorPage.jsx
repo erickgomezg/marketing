@@ -3,7 +3,7 @@ import {
   Download, FlipHorizontal, ImagePlus, RotateCcw, RotateCw, SlidersHorizontal,
   Sparkles, Save, Search, X, Check, ZoomIn, ZoomOut, Maximize2,
 } from 'lucide-react';
-import { INITIAL_ADJUSTMENTS, appendEditHistory, applyEditOperation, getOutputDimensions, normalizeParameters, validateExportBlob, validateImageFile } from './photoEditorModel.js';
+import { INITIAL_ADJUSTMENTS, appendEditHistory, applyEditOperation, getOutputDimensions, normalizeParameters, validateExportBlob, validateImageFile, validateDecodedImageDimensions } from './photoEditorModel.js';
 import './PhotoEditorPage.css';
 
 const PRESET_STORAGE_KEY = 'jl-photo-editor-presets-v1';
@@ -66,13 +66,25 @@ export default function PhotoEditorPage() {
     }
     const nextImage = new Image();
     let active = true;
+    nextImage.decoding = 'async';
     nextImage.onload = () => {
-      if (active) setImage(nextImage);
+      if (!active) return;
+      const dimensions = validateDecodedImageDimensions(nextImage.naturalWidth, nextImage.naturalHeight);
+      if (!dimensions.valid) {
+        setImage(null);
+        setImageUrl('');
+        setFileName('');
+        setNotice('La imagen no contiene dimensiones válidas y no se puede editar.');
+        return;
+      }
+      setImage(nextImage);
     };
     nextImage.onerror = () => {
       if (active) {
         setImage(null);
-        setNotice('No se pudo abrir esta imagen. Prueba con JPG, PNG o WebP.');
+        setImageUrl('');
+        setFileName('');
+        setNotice('No se pudo decodificar esta imagen. Prueba con otro archivo JPG, PNG o WebP.');
       }
     };
     nextImage.src = imageUrl;

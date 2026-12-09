@@ -10,6 +10,7 @@ import {
   replayEditOperations,
   validateExportBlob,
   validateImageFile,
+  validateDecodedImageDimensions,
 } from './photoEditorModel.js';
 
 function state(brightness = 100) {
@@ -153,4 +154,17 @@ test('image file validation rejects missing, empty and unsupported files', () =>
   assert.deepEqual(validateImageFile(null), { valid: false, reason: 'missing' });
   assert.deepEqual(validateImageFile({ size: 0, type: 'image/png' }), { valid: false, reason: 'empty' });
   assert.deepEqual(validateImageFile({ size: 10, type: 'image/gif' }), { valid: false, reason: 'mime' });
+});
+
+
+test('decoded image dimensions accept positive safe integer dimensions', () => {
+  assert.deepEqual(validateDecodedImageDimensions(6000, 4000), {
+    valid: true, reason: null, width: 6000, height: 4000,
+  });
+});
+
+test('decoded image dimensions reject zero, negative and invalid dimensions', () => {
+  for (const [width, height] of [[0, 100], [100, -1], [Number.NaN, 100], [1.5, 100], [Number.MAX_SAFE_INTEGER + 1, 100]]) {
+    assert.deepEqual(validateDecodedImageDimensions(width, height), { valid: false, reason: 'dimensions' });
+  }
 });
