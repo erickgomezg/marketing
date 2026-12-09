@@ -6,6 +6,7 @@ import {
   HISTORY_LIMIT,
   INITIAL_ADJUSTMENTS,
   normalizeParameters,
+  replayEditOperations,
 } from './photoEditorModel.js';
 
 function state(brightness = 100) {
@@ -95,4 +96,20 @@ test('reset operation restores the neutral editing state', () => {
   assert.equal(result.rotation, 0);
   assert.equal(result.flipX, false);
   assert.deepEqual(result.adjustments, INITIAL_ADJUSTMENTS);
+});
+
+test('operation replay returns the same state for the same sequence', () => {
+  const operations = [
+    { type: 'set-adjustment', key: 'contrast', value: 135 },
+    { type: 'rotate', degrees: -90 },
+    { type: 'apply-preset', parameters: { brightness: 115, contrast: 105, saturation: 90 } },
+    { type: 'flip-horizontal' },
+  ];
+  const first = replayEditOperations(state(), operations);
+  const second = replayEditOperations(state(), operations);
+
+  assert.deepEqual(first, second);
+  assert.equal(first.rotation, 270);
+  assert.equal(first.flipX, true);
+  assert.deepEqual(first.adjustments, { brightness: 115, contrast: 105, saturation: 90 });
 });
