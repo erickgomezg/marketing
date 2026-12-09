@@ -45,6 +45,8 @@ export default function PhotoEditorPage() {
   const [rotation, setRotation] = useState(0);
   const [flipX, setFlipX] = useState(false);
   const [adjustments, setAdjustments] = useState(INITIAL_ADJUSTMENTS);
+  const [history, setHistory] = useState([{ rotation: 0, flipX: false, adjustments: INITIAL_ADJUSTMENTS }]);
+  const [historyIndex, setHistoryIndex] = useState(0);
   const [notice, setNotice] = useState('');
   const [savedPresets, setSavedPresets] = useState(readSavedPresets);
   const [selectedPreset, setSelectedPreset] = useState('');
@@ -120,18 +122,51 @@ export default function PhotoEditorPage() {
     setRotation(0);
     setFlipX(false);
     setAdjustments(INITIAL_ADJUSTMENTS);
+    setHistory([{ rotation: 0, flipX: false, adjustments: INITIAL_ADJUSTMENTS }]);
+    setHistoryIndex(0);
     setSelectedPreset('');
     setNotice('');
   };
 
-  const updateAdjustment = (key, value) => {
-    setAdjustments((current) => ({ ...current, [key]: Number(value) }));
+  const commitEdit = (next, presetId = '') => {
+    setRotation(next.rotation);
+    setFlipX(next.flipX);
+    setAdjustments(next.adjustments);
+    setHistory((current) => [...current.slice(0, historyIndex + 1), next].slice(-51));
+    setHistoryIndex((current) => Math.min(current + 1, 50));
+    setSelectedPreset(presetId);
+  };
+
+  const undoEdit = () => {
+    if (historyIndex <= 0) return;
+    const nextIndex = historyIndex - 1;
+    const previous = history[nextIndex];
+    setHistoryIndex(nextIndex);
+    setRotation(previous.rotation);
+    setFlipX(previous.flipX);
+    setAdjustments(previous.adjustments);
     setSelectedPreset('');
+    setNotice('Se deshizo la última edición.');
+  };
+
+  const redoEdit = () => {
+    if (historyIndex >= history.length - 1) return;
+    const nextIndex = historyIndex + 1;
+    const next = history[nextIndex];
+    setHistoryIndex(nextIndex);
+    setRotation(next.rotation);
+    setFlipX(next.flipX);
+    setAdjustments(next.adjustments);
+    setSelectedPreset('');
+    setNotice('Se restauró la edición siguiente.');
+  };
+
+  const updateAdjustment = (key, value) => {
+    commitEdit({ rotation, flipX, adjustments: { ...adjustments, [key]: Number(value) } });
   };
 
   const applyPreset = (preset) => {
-    setAdjustments(normalizeParameters(preset.parameters));
-    setSelectedPreset(preset.id);
+    commitEdit({ rotation, flipX, adjustments: normalizeParameters(preset.parameters) }, preset.id);
     setNotice(`Preset “${preset.name}” aplicado. Puedes seguir ajustándolo sin modificar el preset.`);
   };
 
@@ -181,10 +216,7 @@ export default function PhotoEditorPage() {
   };
 
   const reset = () => {
-    setRotation(0);
-    setFlipX(false);
-    setAdjustments(INITIAL_ADJUSTMENTS);
-    setSelectedPreset('');
+    commitEdit({ rotation: 0, flipX: false, adjustments: INITIAL_ADJUSTMENTS });
     setNotice('Ajustes restablecidos.');
   };
 
@@ -212,9 +244,12 @@ export default function PhotoEditorPage() {
       <div className="jl-editor-toolbar">
         <div className="jl-editor-tool-group">
           <span className="jl-editor-section-label">Transformar</span>
-          <button type="button" className="jl-editor-tool" onClick={() => setRotation((value) => (value + 270) % 360)} disabled={!image}><RotateCcw size={17} />Girar izquierda</button>
-          <button type="button" className="jl-editor-tool" onClick={() => setRotation((value) => (value + 90) % 360)} disabled={!image}><RotateCw size={17} />Girar derecha</button>
-          <button type="button" className={`jl-editor-tool ${flipX ? 'is-active' : ''}`} onClick={() => setFlipX((value) => !value)} disabled={!image}><FlipHorizontal size={17} />Voltear</button>
+          <button type="button" className="jl-editor-tool" onClick={undoEdit} disabled={!image || historyIndex === 0}><RotateCcw size={17} />Deshacer</button>
+          <button type="button" className="jl-editor-tool" onClick={redoEdit} disabled={!image || historyIndex >= history.length - 1}><RotateCw size={17} />Rehacer</button>
+          <div className="jl-editor-inspector-divider" />
+          <button type="button" className="jl-editor-tool" onClick={() => commitEdit({ rotation: (rotation + 270) % 360, flipX, adjustments })} disabled={!image}><RotateCcw size={17} />Girar izquierda</button>
+          <button type="button" className="jl-editor-tool" onClick={() => commitEdit({ rotation: (rotation + 90) % 360, flipX, adjustments })} disabled={!image}><RotateCw size={17} />Girar derecha</button>
+          <button type="button" className={`jl-editor-tool ${flipX ? 'is-active' : ''}`} onClick={() => commitEdit({ rotation, flipX: !flipX, adjustments })} disabled={!image}><FlipHorizontal size={17} />Voltear</button>
         </div>
         <div className="jl-editor-tool-group">
           <div className="jl-editor-panel-title"><SlidersHorizontal size={17} /><span>Ajustes de imagen</span></div>
