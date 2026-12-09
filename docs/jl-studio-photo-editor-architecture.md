@@ -299,5 +299,8 @@ No se autoriza despliegue por el mero hecho de que el bundle compile. Se requier
 - Se incorporó historial local de edición con deshacer/rehacer, limitado a 51 estados para acotar memoria.
 - El historial registra ajustes, presets y transformaciones (rotación y volteo); al abrir una imagen nueva se reinicia para no mezclar documentos.
 - Se incorporó comparación alternable entre la imagen original y la vista editada. La comparación no altera el original ni la exportación.
+- Se corrigió el cálculo del índice del historial al truncar estados y al crear una edición después de deshacer; cada snapshot conserva una copia independiente de los ajustes.
+- Se reforzó el ciclo de vida de las imágenes: los eventos de carga obsoletos no pueden reemplazar el documento activo, los object URLs se liberan al cambiar/desmontar y la descarga revoca su URL después de iniciar la descarga.
+- Se añadió una comprobación defensiva del contexto 2D antes de dibujar.
 - Se mantiene Canvas como motor temporal; no se agregó dependencia ni se conectó el editor a Photobook.
-- **Estado de calidad:** código publicado en la rama dev, pero todavía no hay build/lint ni pruebas manuales de esta iteración. No recomendar despliegue hasta ejecutar la puerta de calidad descrita arriba.
+- **Estado de calidad:** correcciones de robustez publicadas en `dev` (commit `99caf3f`); todavía no hay build/lint ni pruebas manuales de esta iteración. No recomendar despliegue hasta ejecutar la puerta de calidad descrita arriba.
