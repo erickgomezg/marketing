@@ -293,3 +293,11 @@ No se autoriza despliegue por el mero hecho de que el bundle compile. Se requier
 7. Validación visual en entorno de preview aislado.
 
 **Regla:** si un criterio crítico falla o no puede verificarse, el estado es pendiente y no se recomienda desplegar.
+
+
+### Avance implementado en el hito 1/2 — pendiente de validación
+- Se incorporó historial local de edición con deshacer/rehacer, limitado a 51 estados para acotar memoria.
+- El historial registra ajustes, presets y transformaciones (rotación y volteo); al abrir una imagen nueva se reinicia para no mezclar documentos.
+- Se incorporó comparación alternable entre la imagen original y la vista editada. La comparación no altera el original ni la exportación.
+- Se mantiene Canvas como motor temporal; no se agregó dependencia ni se conectó el editor a Photobook.
+- **Estado de calidad:** código publicado en la rama dev, pero todavía no hay build/lint ni pruebas manuales de esta iteración. No recomendar despliegue hasta ejecutar la puerta de calidad descrita arriba.
