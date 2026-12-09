@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   appendEditHistory,
+  applyEditOperation,
   HISTORY_LIMIT,
   INITIAL_ADJUSTMENTS,
   normalizeParameters,
@@ -58,4 +59,40 @@ test('preset parameters are normalized to the supported range', () => {
     contrast: 200,
     saturation: 75,
   });
+});
+
+test('operations can be replayed deterministically in order', () => {
+  const initial = state();
+  const operations = [
+    { type: 'set-adjustment', key: 'brightness', value: 125 },
+    { type: 'rotate', degrees: 90 },
+    { type: 'flip-horizontal' },
+    { type: 'set-adjustment', key: 'saturation', value: 80 },
+  ];
+  const result = operations.reduce(applyEditOperation, initial);
+
+  assert.equal(result.rotation, 90);
+  assert.equal(result.flipX, true);
+  assert.equal(result.adjustments.brightness, 125);
+  assert.equal(result.adjustments.saturation, 80);
+});
+
+test('unsupported operations and invalid transform values are ignored', () => {
+  const initial = state();
+  assert.equal(applyEditOperation(initial, { type: 'unknown' }), initial);
+  assert.equal(applyEditOperation(initial, { type: 'rotate', degrees: 45 }), initial);
+  assert.equal(applyEditOperation(initial, { type: 'set-adjustment', key: 'opacity', value: 20 }), initial);
+});
+
+test('reset operation restores the neutral editing state', () => {
+  const changed = {
+    rotation: 180,
+    flipX: true,
+    adjustments: { brightness: 150, contrast: 80, saturation: 30 },
+  };
+  const result = applyEditOperation(changed, { type: 'reset' });
+
+  assert.equal(result.rotation, 0);
+  assert.equal(result.flipX, false);
+  assert.deepEqual(result.adjustments, INITIAL_ADJUSTMENTS);
 });
