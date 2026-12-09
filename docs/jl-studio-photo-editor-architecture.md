@@ -254,3 +254,42 @@ Incluye:
 - No se integra Filerobot en esta iteración. Se conserva el motor Canvas validado mientras se realiza el spike de compatibilidad por separado.
 
 La persistencia local es una etapa de experiencia de usuario y no debe presentarse como la biblioteca multiusuario de producción definida en el modelo de dominio. La siguiente fase de backend deberá implementar autorización JWT/RBAC y Stored Procedures por entidad antes de habilitar ámbitos `team` o `studio`.
+
+
+## 13. Alcance de producto: editor fotográfico separado del editor de video
+
+El producto que se desarrolla en este módulo es exclusivamente un **editor de imágenes estáticas**. No se incorporarán controles ni conceptos de reproducción de video durante estas fases.
+
+Quedan fuera de este alcance: reproducción, clips, pistas de audio/video, sincronización temporal, transiciones de video, render de secuencias y exportación de películas. El editor de video será un producto/módulo independiente, con su propio análisis de requisitos y arquitectura cuando el editor fotográfico esté terminado.
+
+La interfaz fotográfica puede adoptar patrones profesionales de aplicaciones creativas (panel de herramientas, lienzo, inspector, capas estáticas, máscaras, historial y biblioteca de presets), pero no una timeline de reproducción.
+
+## 14. Plan de ejecución del editor fotográfico hasta el hito 2
+
+### Hito 1 — Workspace fotográfico profesional
+- Rediseñar el espacio de trabajo sin alterar la ruta ni los permisos actuales.
+- Mantener un lienzo central y paneles contextuales de herramientas e inspector.
+- Añadir controles de zoom/ajuste al área visible y visualización de dimensiones.
+- Añadir comparación antes/después sin modificar el archivo fuente.
+- Mejorar estados vacíos, carga, errores, accesibilidad y responsive.
+- Mantener el motor Canvas actual mientras se valida un adaptador alternativo; no añadir una dependencia de edición sin spike reproducible.
+
+### Hito 2 — Edición fotográfica no destructiva en cliente
+- Historial de acciones con undo/redo y límites de memoria explícitos.
+- Modelo neutral de operaciones para ajustes y transformaciones.
+- Capas estáticas iniciales con selección, visibilidad y orden, sólo cuando exista un modelo real de composición; no simular capas si el motor no las soporta.
+- Exportación con validación de dimensiones, MIME y errores.
+- Pruebas de regresión para conservar el original, orden de transformaciones, exportación y presets.
+- Documentar qué funciones continúan siendo POC local y cuáles quedan listas para conectarse a API.
+
+### Puerta de calidad antes de despliegue
+No se autoriza despliegue por el mero hecho de que el bundle compile. Se requiere:
+1. Build limpio de frontend y lint sin errores atribuibles al módulo.
+2. Pruebas automatizadas de operaciones, historial, presets y exportación.
+3. Validación manual en escritorio y móvil con JPG, PNG y WebP.
+4. Verificar que abrir/cambiar/cerrar imágenes libera object URLs y no deja estado anterior.
+5. Confirmar que exportar nunca modifica el archivo original.
+6. Revisión del diff para asegurar que no se tocaron Photobook, autenticación, configuración Docker/MinIO ni otros módulos ajenos.
+7. Validación visual en entorno de preview aislado.
+
+**Regla:** si un criterio crítico falla o no puede verificarse, el estado es pendiente y no se recomienda desplegar.
