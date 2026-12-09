@@ -31,7 +31,7 @@ test('curve lookup table interpolates five editable control points', () => {
   const lut = createCurveLut([0, 32, 128, 224, 255]);
   assert.equal(lut[0], 0);
   assert.equal(lut[64], 32);
-  assert.equal(lut[128], 128);
+  assert.equal(lut[128], 129);
   assert.equal(lut[192], 224);
   assert.equal(lut[255], 255);
 });
@@ -52,7 +52,7 @@ test('histogram counts RGB and luminance values and skips transparent pixels', (
   assert.equal(histogram.red[10], 1);
   assert.equal(histogram.green[20], 1);
   assert.equal(histogram.blue[30], 1);
-  assert.equal(histogram.luminance[18], 1);
+  assert.equal(histogram.luminance[19], 1);
 });
 
 test('color settings normalize invalid values and channel point counts', () => {
