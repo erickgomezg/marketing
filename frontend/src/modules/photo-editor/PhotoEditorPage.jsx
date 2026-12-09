@@ -3,9 +3,9 @@ import {
   Download, FlipHorizontal, ImagePlus, RotateCcw, RotateCw, SlidersHorizontal,
   Sparkles, Save, Search, X, Check, ZoomIn, ZoomOut, Maximize2,
 } from 'lucide-react';
+import { INITIAL_ADJUSTMENTS, appendEditHistory, normalizeParameters } from './photoEditorModel.js';
 import './PhotoEditorPage.css';
 
-const INITIAL_ADJUSTMENTS = { brightness: 100, contrast: 100, saturation: 100 };
 const PRESET_STORAGE_KEY = 'jl-photo-editor-presets-v1';
 const PRESET_SCHEMA_VERSION = 1;
 
@@ -27,14 +27,6 @@ function readSavedPresets() {
   } catch {
     return [];
   }
-}
-
-function normalizeParameters(parameters) {
-  return {
-    brightness: Math.min(200, Math.max(0, Number(parameters.brightness) || 0)),
-    contrast: Math.min(200, Math.max(0, Number(parameters.contrast) || 0)),
-    saturation: Math.min(200, Math.max(0, Number(parameters.saturation) || 0)),
-  };
 }
 
 export default function PhotoEditorPage() {
@@ -172,12 +164,9 @@ export default function PhotoEditorPage() {
     setRotation(next.rotation);
     setFlipX(next.flipX);
     setAdjustments(next.adjustments);
-    const nextHistory = [...history.slice(0, historyIndex + 1), {
-      ...next,
-      adjustments: { ...next.adjustments },
-    }].slice(-51);
-    setHistory(nextHistory);
-    setHistoryIndex(nextHistory.length - 1);
+    const nextHistory = appendEditHistory(history, historyIndex, next);
+    setHistory(nextHistory.history);
+    setHistoryIndex(nextHistory.historyIndex);
     setSelectedPreset(presetId);
   };
 
