@@ -3,7 +3,7 @@ import {
   Download, FlipHorizontal, ImagePlus, RotateCcw, RotateCw, SlidersHorizontal,
   Sparkles, Save, Search, X, Check, ZoomIn, ZoomOut, Maximize2,
 } from 'lucide-react';
-import { INITIAL_ADJUSTMENTS, appendEditHistory, applyEditOperation, getOutputDimensions, normalizeParameters, validateExportBlob } from './photoEditorModel.js';
+import { INITIAL_ADJUSTMENTS, appendEditHistory, applyEditOperation, getOutputDimensions, normalizeParameters, validateExportBlob, validateImageFile } from './photoEditorModel.js';
 import './PhotoEditorPage.css';
 
 const PRESET_STORAGE_KEY = 'jl-photo-editor-presets-v1';
@@ -140,15 +140,31 @@ export default function PhotoEditorPage() {
   }, [savedPresets]);
 
   const openImage = (event) => {
-    const file = event.target.files?.[0];
+    const input = event.target;
+    const file = input.files?.[0];
     if (!file) return;
-    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
-      setNotice('Formato no compatible. Selecciona JPG, PNG o WebP.');
-      event.target.value = '';
+
+    // Clear immediately so the same file can be selected again after this attempt.
+    input.value = '';
+
+    const validation = validateImageFile(file);
+    if (!validation.valid) {
+      setNotice(validation.reason === 'empty'
+        ? 'El archivo está vacío. Selecciona una imagen válida.'
+        : 'Formato no compatible. Selecciona JPG, PNG o WebP.');
       return;
     }
+
+    let nextImageUrl;
+    try {
+      nextImageUrl = URL.createObjectURL(file);
+    } catch {
+      setNotice('El navegador no pudo preparar esta imagen. Inténtalo de nuevo.');
+      return;
+    }
+
     setImage(null);
-    setImageUrl(URL.createObjectURL(file));
+    setImageUrl(nextImageUrl);
     setFileName(file.name);
     setRotation(0);
     setFlipX(false);

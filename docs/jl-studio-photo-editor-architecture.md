@@ -318,3 +318,12 @@ No se autoriza despliegue por el mero hecho de que el bundle compile. Se requier
 - El zoom mínimo se redujo a 1 % para permitir ajustar fotografías de dimensiones grandes con mayor precisión.
 - Se añadieron pruebas unitarias para dimensiones con rotación y validación de Blob PNG.
 - **Validación pendiente:** ejecutar npm run test:unit, build, lint y pruebas manuales en el checkout completo. La lógica pura añadida aún debe validarse en el entorno real del frontend; no autoriza despliegue por sí sola.
+
+
+### Hardening de carga de imágenes — iteración 0.2.1
+
+- Se valida que el archivo exista, tenga tamaño mayor que cero y use exactamente uno de los formatos admitidos: JPEG, PNG o WebP.
+- El control de selección se limpia al iniciar cada intento, permitiendo volver a elegir el mismo archivo sin tener que seleccionar otro primero.
+- La creación del object URL se maneja con control de errores; si falla, el documento activo no se reemplaza.
+- Se agregaron pruebas unitarias para archivos válidos, ausentes, vacíos y MIME no soportados.
+- Esta validación de tipo MIME es una defensa de interfaz, no una verificación criptográfica del contenido. La decodificación del navegador continúa siendo necesaria y la validación de firma/tamaño real debe reforzarse en cualquier futura carga al backend.

@@ -9,6 +9,7 @@ import {
   normalizeParameters,
   replayEditOperations,
   validateExportBlob,
+  validateImageFile,
 } from './photoEditorModel.js';
 
 function state(brightness = 100) {
@@ -139,4 +140,17 @@ test('export validation rejects missing, empty and unexpected MIME blobs', () =>
   assert.deepEqual(validateExportBlob(null), { valid: false, reason: 'missing' });
   assert.deepEqual(validateExportBlob({ size: 0, type: 'image/png' }), { valid: false, reason: 'empty' });
   assert.deepEqual(validateExportBlob({ size: 128, type: 'image/jpeg' }), { valid: false, reason: 'mime' });
+});
+
+
+test('image file validation accepts supported non-empty image files', () => {
+  for (const type of ['image/jpeg', 'image/png', 'image/webp']) {
+    assert.deepEqual(validateImageFile({ size: 1024, type }), { valid: true, reason: null });
+  }
+});
+
+test('image file validation rejects missing, empty and unsupported files', () => {
+  assert.deepEqual(validateImageFile(null), { valid: false, reason: 'missing' });
+  assert.deepEqual(validateImageFile({ size: 0, type: 'image/png' }), { valid: false, reason: 'empty' });
+  assert.deepEqual(validateImageFile({ size: 10, type: 'image/gif' }), { valid: false, reason: 'mime' });
 });

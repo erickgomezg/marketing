@@ -83,3 +83,13 @@ export function validateExportBlob(blob, expectedMime = 'image/png') {
   if (blob.type !== expectedMime) return { valid: false, reason: 'mime' };
   return { valid: true, reason: null };
 }
+
+
+export function validateImageFile(file) {
+  if (!file || typeof file !== 'object') return { valid: false, reason: 'missing' };
+  if (!Number.isFinite(file.size) || file.size <= 0) return { valid: false, reason: 'empty' };
+  if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+    return { valid: false, reason: 'mime' };
+  }
+  return { valid: true, reason: null };
+}
