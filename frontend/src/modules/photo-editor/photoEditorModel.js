@@ -23,3 +23,38 @@ export function appendEditHistory(history, historyIndex, nextState) {
   const nextHistory = [...history.slice(0, historyIndex + 1), snapshot].slice(-HISTORY_LIMIT);
   return { history: nextHistory, historyIndex: nextHistory.length - 1 };
 }
+
+export function applyEditOperation(state, operation) {
+  switch (operation?.type) {
+    case 'set-adjustment': {
+      if (!Object.hasOwn(INITIAL_ADJUSTMENTS, operation.key)) return state;
+      return {
+        ...state,
+        adjustments: normalizeParameters({
+          ...state.adjustments,
+          [operation.key]: operation.value,
+        }),
+      };
+    }
+    case 'rotate': {
+      const degrees = Number(operation.degrees);
+      if (![90, -90, 180, -180, 270, -270].includes(degrees)) return state;
+      return { ...state, rotation: ((state.rotation + degrees) % 360 + 360) % 360 };
+    }
+    case 'flip-horizontal':
+      return { ...state, flipX: !state.flipX };
+    case 'apply-preset':
+      return { ...state, adjustments: normalizeParameters(operation.parameters) };
+    case 'reset':
+      return { rotation: 0, flipX: false, adjustments: { ...INITIAL_ADJUSTMENTS } };
+    default:
+      return state;
+  }
+}
+
+export function replayEditOperations(initialState, operations = []) {
+  return operations.reduce(applyEditOperation, {
+    ...initialState,
+    adjustments: { ...initialState.adjustments },
+  });
+}
