@@ -228,11 +228,12 @@ export default function PhotoEditorPage() {
   };
 
   const commitEdit = (next, presetId = '') => {
-    setRotation(next.rotation);
-    setFlipX(next.flipX);
-    setAdjustments(next.adjustments);
-    if (next.colorSettings) setColorSettings(normalizeColorSettings(next.colorSettings));
-    const nextHistory = appendEditHistory(history, historyIndex, next);
+    const committed = { ...next, colorSettings: normalizeColorSettings(next.colorSettings || colorSettings) };
+    setRotation(committed.rotation);
+    setFlipX(committed.flipX);
+    setAdjustments(committed.adjustments);
+    setColorSettings(committed.colorSettings);
+    const nextHistory = appendEditHistory(history, historyIndex, committed);
     setHistory(nextHistory.history);
     setHistoryIndex(nextHistory.historyIndex);
     setSelectedPreset(presetId);
@@ -513,6 +514,6 @@ export default function PhotoEditorPage() {
         <div className="jl-preset-modal-actions"><button type="button" className="button-secondary" onClick={() => setShowSavePreset(false)}>Cancelar</button><button type="submit" className="button-primary"><Save size={15} /> Guardar preset</button></div>
       </form>
     </div>}
-    <footer className="jl-editor-footnote">POC 0.2 · Presets con parámetros neutrales v1 · Guardado local en navegador</footer>
+    <footer className="jl-editor-footnote">POC 0.3 · Niveles, curvas RGB e histograma · Guardado local en navegador</footer>
   </div>;
 }
