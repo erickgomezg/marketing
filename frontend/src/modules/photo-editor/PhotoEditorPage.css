@@ -97,3 +97,14 @@
 @media (max-width:1000px) { .jl-preset-grid { grid-template-columns:repeat(3,minmax(0,1fr)); } }
 @media (max-width:700px) { .jl-preset-library { padding:15px; } .jl-preset-grid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:9px; } .jl-preset-controls { align-items:stretch; } .jl-preset-search { width:100%; } .jl-preset-categories { overflow-x:auto; flex-wrap:nowrap; padding-bottom:3px; } .jl-preset-categories button { flex:0 0 auto; } .jl-preset-heading { align-items:flex-start; } }
 @media (max-width:390px) { .jl-preset-grid { grid-template-columns:minmax(0,1fr); } }
+
+
+/* Image editing workspace: comparison and history controls */
+.jl-editor-stage-meta { align-items:center; }
+.jl-editor-compare-toggle { flex:none; padding:6px 10px; border:1px solid #d9d6ff; border-radius:7px; background:#fff; color:#5148c8; font-size:.7rem; font-weight:650; }
+.jl-editor-compare-toggle:hover { background:#f5f4ff; }
+.jl-editor-original-compare { display:block; max-width:100%; max-height:calc(100vh - 260px); object-fit:contain; background:#fff; box-shadow:0 5px 24px rgba(20,28,45,.18); }
+@media (max-width:700px) {
+  .jl-editor-stage-meta { align-items:flex-start; }
+  .jl-editor-compare-toggle { align-self:flex-start; }
+}
