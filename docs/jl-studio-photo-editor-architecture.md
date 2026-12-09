@@ -336,3 +336,14 @@ No se autoriza despliegue por el mero hecho de que el bundle compile. Se requier
 - Si el navegador no puede decodificar el archivo o devuelve dimensiones inválidas, se limpia la referencia al object URL; el efecto de ciclo de vida lo revoca y se limpia el nombre del documento fallido.
 - Se agregaron pruebas unitarias para dimensiones decodificadas válidas e inválidas.
 - No se impone un límite arbitrario de megapíxeles ni se reduce la resolución original; la exportación conserva las dimensiones fuente. El consumo de memoria de imágenes de gran formato sigue requiriendo validación manual en navegadores/dispositivos objetivo.
+
+
+### Renderizado defensivo del Canvas — iteración 0.2.3
+
+- El renderizado calcula las dimensiones de salida con el mismo helper validado por exportación, incluyendo rotaciones de 90° y 270°.
+- Se comprueba que el navegador haya aceptado las dimensiones solicitadas para el Canvas y que el contexto 2D esté disponible.
+- Las operaciones de transformación y dibujo quedan protegidas ante excepciones del navegador; la restauración del contexto se intenta siempre que se haya guardado correctamente.
+- El estado del lienzo sólo se marca como listo después de completar el dibujo. La exportación permanece deshabilitada mientras el lienzo no esté listo o si el renderizado falla.
+- Si el navegador no puede procesar la imagen por límites de memoria o del Canvas, se informa al usuario y se conserva el archivo original local sin alterarlo.
+- No se introduce un límite arbitrario de megapíxeles ni se reduce la resolución de salida.
+- **Validación pendiente:** pruebas unitarias, build, lint y pruebas manuales con imágenes grandes y rotaciones. Esta mejora no autoriza por sí sola el despliegue.

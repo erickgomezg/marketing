@@ -44,6 +44,7 @@ export default function PhotoEditorPage() {
   const [showOriginal, setShowOriginal] = useState(false);
   const [zoom, setZoom] = useState(1);
   const [notice, setNotice] = useState('');
+  const [canvasReady, setCanvasReady] = useState(false);
   const [savedPresets, setSavedPresets] = useState(readSavedPresets);
   const [selectedPreset, setSelectedPreset] = useState('');
   const [presetSearch, setPresetSearch] = useState('');
@@ -97,24 +98,50 @@ export default function PhotoEditorPage() {
 
   const renderImage = useCallback(() => {
     const canvas = canvasRef.current;
-    if (!canvas || !image) return;
-    const normalizedRotation = ((rotation % 360) + 360) % 360;
-    const sideways = normalizedRotation === 90 || normalizedRotation === 270;
-    canvas.width = sideways ? image.naturalHeight : image.naturalWidth;
-    canvas.height = sideways ? image.naturalWidth : image.naturalHeight;
-    const context = canvas.getContext('2d');
-    if (!context) {
-      setNotice('El navegador no pudo iniciar el lienzo de edición.');
+    if (!canvas || !image) {
+      setCanvasReady(false);
       return;
     }
-    context.clearRect(0, 0, canvas.width, canvas.height);
-    context.save();
-    context.translate(canvas.width / 2, canvas.height / 2);
-    context.rotate((normalizedRotation * Math.PI) / 180);
-    context.scale(flipX ? -1 : 1, 1);
-    context.filter = `brightness(${adjustments.brightness}%) contrast(${adjustments.contrast}%) saturate(${adjustments.saturation}%)`;
-    context.drawImage(image, -image.naturalWidth / 2, -image.naturalHeight / 2);
-    context.restore();
+
+    setCanvasReady(false);
+    const dimensions = getOutputDimensions(image.naturalWidth, image.naturalHeight, rotation);
+    if (!dimensions) {
+      setNotice('Las dimensiones de esta imagen no permiten preparar el lienzo de edición.');
+      return;
+    }
+
+    let context;
+    let contextSaved = false;
+    try {
+      canvas.width = dimensions.width;
+      canvas.height = dimensions.height;
+      if (canvas.width !== dimensions.width || canvas.height !== dimensions.height) {
+        throw new Error('Canvas dimensions were not accepted');
+      }
+
+      context = canvas.getContext('2d');
+      if (!context) throw new Error('2D context unavailable');
+
+      context.clearRect(0, 0, canvas.width, canvas.height);
+      context.save();
+      contextSaved = true;
+      context.translate(canvas.width / 2, canvas.height / 2);
+      context.rotate((rotation * Math.PI) / 180);
+      context.scale(flipX ? -1 : 1, 1);
+      context.filter = `brightness(${adjustments.brightness}%) contrast(${adjustments.contrast}%) saturate(${adjustments.saturation}%)`;
+      context.drawImage(image, -image.naturalWidth / 2, -image.naturalHeight / 2);
+      setCanvasReady(true);
+    } catch {
+      setNotice('El navegador no pudo procesar esta imagen con la memoria o el lienzo disponibles. Prueba con una imagen más pequeña; el original no se ha modificado.');
+    } finally {
+      if (contextSaved) {
+        try {
+          context.restore();
+        } catch {
+          // A failed restore must not make an incomplete canvas exportable.
+        }
+      }
+    }
   }, [image, rotation, flipX, adjustments]);
 
   useEffect(() => { renderImage(); }, [renderImage]);
@@ -285,7 +312,7 @@ export default function PhotoEditorPage() {
 
   const exportImage = () => {
     const canvas = canvasRef.current;
-    if (!canvas || !image) return;
+    if (!canvas || !image || !canvasReady) return;
 
     const dimensions = getOutputDimensions(image.naturalWidth, image.naturalHeight, rotation);
     if (!dimensions || canvas.width !== dimensions.width || canvas.height !== dimensions.height
@@ -348,7 +375,7 @@ export default function PhotoEditorPage() {
           <ImagePlus size={16} /> Abrir imagen
           <input type="file" accept="image/jpeg,image/png,image/webp" onChange={openImage} />
         </label>
-        <button className="button-primary" type="button" onClick={exportImage} disabled={!image}>
+        <button className="button-primary" type="button" onClick={exportImage} disabled={!image || !canvasReady}>
           <Download size={16} /> Exportar PNG
         </button>
       </div>
