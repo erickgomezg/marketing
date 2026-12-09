@@ -108,3 +108,17 @@
   .jl-editor-stage-meta { align-items:flex-start; }
   .jl-editor-compare-toggle { align-self:flex-start; }
 }
+
+
+/* Workspace zoom controls */
+.jl-editor-view-controls { display:flex; align-items:center; gap:5px; flex:none; }
+.jl-editor-view-controls button { display:inline-flex; min-width:30px; height:29px; align-items:center; justify-content:center; gap:5px; padding:0 7px; border:1px solid #d9dce3; border-radius:7px; background:#fff; color:#4e5664; font-size:.68rem; font-weight:650; }
+.jl-editor-view-controls button:hover:not(:disabled) { border-color:#bcb7f4; background:#f7f6ff; color:#5148c8; }
+.jl-editor-view-controls button:disabled { opacity:.4; cursor:not-allowed; }
+.jl-editor-view-controls output { min-width:42px; color:#525a68; font-size:.68rem; font-variant-numeric:tabular-nums; text-align:center; }
+.jl-editor-canvas-wrap canvas,.jl-editor-canvas-wrap .jl-editor-original-compare { max-width:none; max-height:none; flex:none; }
+.jl-editor-canvas-wrap { align-items:flex-start; justify-content:flex-start; }
+@media (max-width:700px) {
+  .jl-editor-stage-meta { gap:8px; }
+  .jl-editor-view-controls { max-width:100%; flex-wrap:wrap; }
+}
