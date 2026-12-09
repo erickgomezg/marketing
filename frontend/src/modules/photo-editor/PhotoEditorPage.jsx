@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Download, FlipHorizontal, ImagePlus, RotateCcw, RotateCw, SlidersHorizontal,
-  Sparkles, Save, Search, Star, X, Check,
+  Sparkles, Save, Search, X, Check, ZoomIn, ZoomOut, Maximize2,
 } from 'lucide-react';
 import './PhotoEditorPage.css';
 
@@ -39,6 +39,7 @@ function normalizeParameters(parameters) {
 
 export default function PhotoEditorPage() {
   const canvasRef = useRef(null);
+  const canvasWrapRef = useRef(null);
   const [imageUrl, setImageUrl] = useState('');
   const [image, setImage] = useState(null);
   const [fileName, setFileName] = useState('');
@@ -48,6 +49,7 @@ export default function PhotoEditorPage() {
   const [history, setHistory] = useState([{ rotation: 0, flipX: false, adjustments: INITIAL_ADJUSTMENTS }]);
   const [historyIndex, setHistoryIndex] = useState(0);
   const [showOriginal, setShowOriginal] = useState(false);
+  const [zoom, setZoom] = useState(1);
   const [notice, setNotice] = useState('');
   const [savedPresets, setSavedPresets] = useState(readSavedPresets);
   const [selectedPreset, setSelectedPreset] = useState('');
@@ -112,6 +114,26 @@ export default function PhotoEditorPage() {
 
   useEffect(() => { renderImage(); }, [renderImage]);
 
+  const fitToWorkspace = useCallback(() => {
+    if (!image || !canvasWrapRef.current) return;
+    const rotated = rotation % 180 !== 0;
+    const imageWidth = rotated ? image.naturalHeight : image.naturalWidth;
+    const imageHeight = rotated ? image.naturalWidth : image.naturalHeight;
+    const availableWidth = Math.max(1, canvasWrapRef.current.clientWidth - 36);
+    const availableHeight = Math.max(1, canvasWrapRef.current.clientHeight - 36);
+    const fittedZoom = Math.min(1, availableWidth / imageWidth, availableHeight / imageHeight);
+    setZoom(Math.max(0.1, Math.min(3, fittedZoom)));
+  }, [image, rotation]);
+
+  useEffect(() => {
+    if (!image || !canvasWrapRef.current) return undefined;
+    const element = canvasWrapRef.current;
+    const observer = new ResizeObserver(() => fitToWorkspace());
+    observer.observe(element);
+    fitToWorkspace();
+    return () => observer.disconnect();
+  }, [image, rotation, fitToWorkspace]);
+
   useEffect(() => () => {
     if (imageUrl) URL.revokeObjectURL(imageUrl);
   }, [imageUrl]);
@@ -141,6 +163,7 @@ export default function PhotoEditorPage() {
     setHistory([{ rotation: 0, flipX: false, adjustments: INITIAL_ADJUSTMENTS }]);
     setHistoryIndex(0);
     setShowOriginal(false);
+    setZoom(1);
     setSelectedPreset('');
     setNotice('');
   };
@@ -291,8 +314,22 @@ export default function PhotoEditorPage() {
 
       <div className="jl-editor-stage">
         {image ? <>
-          <div className="jl-editor-stage-meta"><span>{fileName}</span><span>{image.naturalWidth} × {image.naturalHeight}px · {showOriginal ? 'Original' : 'Vista editada'}</span><button type="button" className="jl-editor-compare-toggle" onClick={() => setShowOriginal((value) => !value)} aria-pressed={showOriginal}>{showOriginal ? 'Ver edición' : 'Comparar original'}</button></div>
-          <div className="jl-editor-canvas-wrap"><canvas ref={canvasRef} aria-label="Vista previa de la imagen editada" style={{ display: showOriginal ? 'none' : 'block' }} /><img className="jl-editor-original-compare" src={imageUrl} alt="Comparación con la imagen original" style={{ display: showOriginal ? 'block' : 'none' }} /></div>
+          <div className="jl-editor-stage-meta">
+            <span>{fileName}</span>
+            <span>{image.naturalWidth} × {image.naturalHeight}px · {showOriginal ? 'Original' : 'Vista editada'}</span>
+            <div className="jl-editor-view-controls" aria-label="Controles de vista">
+              <button type="button" onClick={() => setZoom((value) => Math.max(0.1, Math.round((value - 0.1) * 100) / 100))} disabled={zoom <= 0.1} aria-label="Alejar"><ZoomOut size={15} /></button>
+              <output aria-live="polite">{Math.round(zoom * 100)}%</output>
+              <button type="button" onClick={() => setZoom((value) => Math.min(3, Math.round((value + 0.1) * 100) / 100))} disabled={zoom >= 3} aria-label="Acercar"><ZoomIn size={15} /></button>
+              <button type="button" onClick={fitToWorkspace} aria-label="Ajustar a espacio de trabajo"><Maximize2 size={15} /> Ajustar</button>
+              <button type="button" onClick={() => setZoom(1)} aria-label="Tamaño real">100%</button>
+            </div>
+            <button type="button" className="jl-editor-compare-toggle" onClick={() => setShowOriginal((value) => !value)} aria-pressed={showOriginal}>{showOriginal ? 'Ver edición' : 'Comparar original'}</button>
+          </div>
+          <div className="jl-editor-canvas-wrap" ref={canvasWrapRef}>
+            <canvas ref={canvasRef} aria-label="Vista previa de la imagen editada" style={{ display: showOriginal ? 'none' : 'block', width: String((rotation % 180 !== 0 ? image.naturalHeight : image.naturalWidth) * zoom) + 'px', height: String((rotation % 180 !== 0 ? image.naturalWidth : image.naturalHeight) * zoom) + 'px' }} />
+            <img className="jl-editor-original-compare" src={imageUrl} alt="Comparación con la imagen original" style={{ display: showOriginal ? 'block' : 'none', width: String(image.naturalWidth * zoom) + 'px', height: String(image.naturalHeight * zoom) + 'px' }} />
+          </div>
         </> : <div className="jl-editor-empty">
           <span className="jl-editor-empty-icon"><ImagePlus size={28} /></span>
           <h2>Comienza con una fotografía</h2>
