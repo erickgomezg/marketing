@@ -58,3 +58,28 @@ export function replayEditOperations(initialState, operations = []) {
     adjustments: { ...initialState.adjustments },
   });
 }
+
+
+export function getOutputDimensions(width, height, rotation = 0) {
+  const imageWidth = Number(width);
+  const imageHeight = Number(height);
+  const normalizedRotation = ((Number(rotation) % 360) + 360) % 360;
+
+  if (!Number.isFinite(imageWidth) || !Number.isFinite(imageHeight)
+    || imageWidth <= 0 || imageHeight <= 0
+    || !Number.isFinite(normalizedRotation) || normalizedRotation % 90 !== 0) {
+    return null;
+  }
+
+  const sideways = normalizedRotation === 90 || normalizedRotation === 270;
+  return sideways
+    ? { width: imageHeight, height: imageWidth }
+    : { width: imageWidth, height: imageHeight };
+}
+
+export function validateExportBlob(blob, expectedMime = 'image/png') {
+  if (!blob) return { valid: false, reason: 'missing' };
+  if (!Number.isFinite(blob.size) || blob.size <= 0) return { valid: false, reason: 'empty' };
+  if (blob.type !== expectedMime) return { valid: false, reason: 'mime' };
+  return { valid: true, reason: null };
+}
