@@ -230,3 +230,120 @@ La POC usa un motor Canvas temporal para probar la experiencia y el límite del 
 - No se crearon tablas, Stored Procedures ni endpoints.
 - No se modificó Photobook.
 - No se desplegó ni se ejecutó ninguna operación en producción.
+
+
+## 12. Iteración 0.2 — biblioteca inicial de presets
+
+**Estado:** implementada en frontend sobre `dev`; pendiente validación de CI y prueba funcional antes de autorizar producción.
+
+Incluye:
+- Biblioteca con ocho presets fotográficos iniciales: Natural, Golden Warm, Soft Portrait, Cinematic, Vivid, Matte, Black & White y Fade.
+- Búsqueda por nombre/descripción y filtros por categoría.
+- Aplicación de presets sobre brillo, contraste y saturación mediante un esquema neutral `schemaVersion: 1`.
+- Aplicar un preset reemplaza los tres parámetros soportados, pero el usuario puede seguir ajustándolos sin alterar el preset original.
+- Guardar un preset personalizado con nombre y descripción.
+- Eliminar presets personalizados guardados localmente.
+- Validación de esquema y límites de parámetros entre 0 y 200.
+- Persistencia provisional mediante `localStorage` del navegador.
+
+**Limitaciones explícitas de esta iteración:**
+- Los presets personalizados son privados del navegador/perfil local; no se sincronizan entre dispositivos ni usuarios.
+- No hay todavía API, PostgreSQL, Stored Procedures, favoritos sincronizados, permisos de equipo ni catálogo oficial administrado.
+- Las miniaturas son muestras gráficas de estilo, no una simulación exacta del resultado aplicado a la fotografía.
+- Los ocho presets iniciales son recetas de los tres parámetros que el Canvas actual soporta; no incluyen temperatura, exposición, luces, sombras, curvas ni efectos avanzados.
+- No se integra Filerobot en esta iteración. Se conserva el motor Canvas validado mientras se realiza el spike de compatibilidad por separado.
+
+La persistencia local es una etapa de experiencia de usuario y no debe presentarse como la biblioteca multiusuario de producción definida en el modelo de dominio. La siguiente fase de backend deberá implementar autorización JWT/RBAC y Stored Procedures por entidad antes de habilitar ámbitos `team` o `studio`.
+
+
+## 13. Alcance de producto: editor fotográfico separado del editor de video
+
+El producto que se desarrolla en este módulo es exclusivamente un **editor de imágenes estáticas**. No se incorporarán controles ni conceptos de reproducción de video durante estas fases.
+
+Quedan fuera de este alcance: reproducción, clips, pistas de audio/video, sincronización temporal, transiciones de video, render de secuencias y exportación de películas. El editor de video será un producto/módulo independiente, con su propio análisis de requisitos y arquitectura cuando el editor fotográfico esté terminado.
+
+La interfaz fotográfica puede adoptar patrones profesionales de aplicaciones creativas (panel de herramientas, lienzo, inspector, capas estáticas, máscaras, historial y biblioteca de presets), pero no una timeline de reproducción.
+
+## 14. Plan de ejecución del editor fotográfico hasta el hito 2
+
+### Hito 1 — Workspace fotográfico profesional
+- Rediseñar el espacio de trabajo sin alterar la ruta ni los permisos actuales.
+- Mantener un lienzo central y paneles contextuales de herramientas e inspector.
+- Añadir controles de zoom/ajuste al área visible y visualización de dimensiones.
+- Añadir comparación antes/después sin modificar el archivo fuente.
+- Mejorar estados vacíos, carga, errores, accesibilidad y responsive.
+- Mantener el motor Canvas actual mientras se valida un adaptador alternativo; no añadir una dependencia de edición sin spike reproducible.
+
+### Hito 2 — Edición fotográfica no destructiva en cliente
+- Historial de acciones con undo/redo y límites de memoria explícitos.
+- Modelo neutral de operaciones para ajustes y transformaciones.
+- Capas estáticas iniciales con selección, visibilidad y orden, sólo cuando exista un modelo real de composición; no simular capas si el motor no las soporta.
+- Exportación con validación de dimensiones, MIME y errores.
+- Pruebas de regresión para conservar el original, orden de transformaciones, exportación y presets.
+- Documentar qué funciones continúan siendo POC local y cuáles quedan listas para conectarse a API.
+
+### Puerta de calidad antes de despliegue
+No se autoriza despliegue por el mero hecho de que el bundle compile. Se requiere:
+1. Build limpio de frontend y lint sin errores atribuibles al módulo.
+2. Pruebas automatizadas de operaciones, historial, presets y exportación.
+3. Validación manual en escritorio y móvil con JPG, PNG y WebP.
+4. Verificar que abrir/cambiar/cerrar imágenes libera object URLs y no deja estado anterior.
+5. Confirmar que exportar nunca modifica el archivo original.
+6. Revisión del diff para asegurar que no se tocaron Photobook, autenticación, configuración Docker/MinIO ni otros módulos ajenos.
+7. Validación visual en entorno de preview aislado.
+
+**Regla:** si un criterio crítico falla o no puede verificarse, el estado es pendiente y no se recomienda desplegar.
+
+
+### Avance implementado en el hito 1/2 — pendiente de validación
+- Se incorporó historial local de edición con deshacer/rehacer, limitado a 51 estados para acotar memoria.
+- El historial registra ajustes, presets y transformaciones (rotación y volteo); al abrir una imagen nueva se reinicia para no mezclar documentos.
+- Se incorporó comparación alternable entre la imagen original y la vista editada. La comparación no altera el original ni la exportación.
+- Se añadieron controles de zoom (acercar, alejar, 100 % y ajustar al espacio disponible), con recálculo al cambiar el tamaño del área de trabajo y dimensiones visuales basadas en la orientación de la imagen.
+- Se corrigió el cálculo del índice del historial al truncar estados y al crear una edición después de deshacer; cada snapshot conserva una copia independiente de los ajustes.
+- Se reforzó el ciclo de vida de las imágenes: los eventos de carga obsoletos no pueden reemplazar el documento activo, los object URLs se liberan al cambiar/desmontar y la descarga revoca su URL después de iniciar la descarga.
+- Se añadió una comprobación defensiva del contexto 2D antes de dibujar.
+- Se extrajeron las funciones puras de estado/historial y normalización de presets a `photoEditorModel.js`; se agregaron pruebas con `node:test` para ramificación tras undo, límite de historial, copia de snapshots y rangos de presets. Comando: `npm run test:unit` desde `frontend/`.
+- Se incorporó un modelo neutral y determinista de operaciones (`set-adjustment`, `rotate`, `flip-horizontal`, `apply-preset`, `reset`) que permite reproducir secuencias de edición sin depender de React o Canvas; se añadieron pruebas para orden/reproducción determinista de operaciones, reset y rechazo de operaciones/valores no soportados.
+- Los gestos continuos de los sliders ahora generan una sola entrada de historial al terminar el gesto, en lugar de consumir múltiples estados durante cada movimiento; la vista previa sigue actualizándose en tiempo real y se soporta teclado.
+- Se mantiene Canvas como motor temporal; no se agregó dependencia ni se conectó el editor a Photobook.
+- **Estado de calidad:** zoom, helpers puros, modelo de operaciones y pruebas están publicados en `dev` (commits `bb97e9c`, `4e7d975`, `e6a2d81`, `57509e9`, `a74a2f3`, `493a84e`, `0048ef4`, `18793a3`, `5e510ac`, `cbfefb5`, `291cb1f`). Se ejecutaron localmente las nueve pruebas del modelo puro en un entorno Node aislado: 9/9 aprobadas. Esta ejecución valida el modelo copiado desde el contenido de `dev`, pero no sustituye correr `npm run test:unit` en el checkout completo. Build, lint y validación visual/manual siguen pendientes. No recomendar despliegue hasta ejecutar la puerta de calidad descrita arriba.
+
+
+### Hardening de exportación y zoom — siguiente iteración del hito 2
+
+- Se extrajeron helpers puros para calcular las dimensiones de salida según la rotación (0°, 90°, 180° y 270°) y validar que el resultado de exportación sea un Blob no vacío con MIME image/png.
+- Antes de exportar, el componente comprueba que el canvas tenga dimensiones positivas y coincida con las dimensiones esperadas del documento y su rotación.
+- La exportación maneja la ausencia de canvas.toBlob, errores síncronos, Blob nulo/vacío o MIME inesperado y fallos al iniciar la descarga; en esos casos informa al usuario y no presenta el archivo como exportado.
+- El zoom mínimo se redujo a 1 % para permitir ajustar fotografías de dimensiones grandes con mayor precisión.
+- Se añadieron pruebas unitarias para dimensiones con rotación y validación de Blob PNG.
+- **Validación pendiente:** ejecutar npm run test:unit, build, lint y pruebas manuales en el checkout completo. La lógica pura añadida aún debe validarse en el entorno real del frontend; no autoriza despliegue por sí sola.
+
+
+### Hardening de carga de imágenes — iteración 0.2.1
+
+- Se valida que el archivo exista, tenga tamaño mayor que cero y use exactamente uno de los formatos admitidos: JPEG, PNG o WebP.
+- El control de selección se limpia al iniciar cada intento, permitiendo volver a elegir el mismo archivo sin tener que seleccionar otro primero.
+- La creación del object URL se maneja con control de errores; si falla, el documento activo no se reemplaza.
+- Se agregaron pruebas unitarias para archivos válidos, ausentes, vacíos y MIME no soportados.
+- Esta validación de tipo MIME es una defensa de interfaz, no una verificación criptográfica del contenido. La decodificación del navegador continúa siendo necesaria y la validación de firma/tamaño real debe reforzarse en cualquier futura carga al backend.
+
+
+### Ciclo de vida de decodificación — iteración 0.2.2
+
+- La decodificación de la imagen solicita modo asíncrono para evitar trabajo síncrono innecesario durante la carga.
+- Antes de aceptar la imagen en el estado del editor se validan dimensiones positivas y enteros seguros.
+- Si el navegador no puede decodificar el archivo o devuelve dimensiones inválidas, se limpia la referencia al object URL; el efecto de ciclo de vida lo revoca y se limpia el nombre del documento fallido.
+- Se agregaron pruebas unitarias para dimensiones decodificadas válidas e inválidas.
+- No se impone un límite arbitrario de megapíxeles ni se reduce la resolución original; la exportación conserva las dimensiones fuente. El consumo de memoria de imágenes de gran formato sigue requiriendo validación manual en navegadores/dispositivos objetivo.
+
+
+### Renderizado defensivo del Canvas — iteración 0.2.3
+
+- El renderizado calcula las dimensiones de salida con el mismo helper validado por exportación, incluyendo rotaciones de 90° y 270°.
+- Se comprueba que el navegador haya aceptado las dimensiones solicitadas para el Canvas y que el contexto 2D esté disponible.
+- Las operaciones de transformación y dibujo quedan protegidas ante excepciones del navegador; la restauración del contexto se intenta siempre que se haya guardado correctamente.
+- El estado del lienzo sólo se marca como listo después de completar el dibujo. La exportación permanece deshabilitada mientras el lienzo no esté listo o si el renderizado falla.
+- Si el navegador no puede procesar la imagen por límites de memoria o del Canvas, se informa al usuario y se conserva el archivo original local sin alterarlo.
+- No se introduce un límite arbitrario de megapíxeles ni se reduce la resolución de salida.
+- **Validación pendiente:** pruebas unitarias, build, lint y pruebas manuales con imágenes grandes y rotaciones. Esta mejora no autoriza por sí sola el despliegue.
