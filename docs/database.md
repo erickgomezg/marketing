@@ -1,27 +1,51 @@
-# SQL Server y datos
+# PostgreSQL y persistencia
 
-La base inicial es `AI_MARKETING_MANAGER`, sobre Microsoft SQL Server 2022 Developer en desarrollo. El volumen `sqlserver_data` persiste los archivos en `/var/opt/mssql`. `database-init` crea de manera idempotente la base, login y usuario `app_user`, aplica `backend/src/Infrastructure/Database/StoredProcedures/phase-2.sql` y concede `EXECUTE` sobre `dbo`. El backend nunca usa `sa`.
+## Motor definitivo
 
-## Fase 2: aislamiento por comercio y plataforma
+PostgreSQL 17 es el único motor relacional aprobado para AI Marketing Manager. La definición Compose activa utiliza `postgres:17-alpine`, el volumen `postgres_data` y una red de datos interna. No se requiere migración de datos PostgreSQL→SQL Server: la decisión formaliza el motor que ya utiliza el stack operativo de `dev`.
 
-`Business`, `SocialPlatform`, `SocialAccount`, `ExternalConnection`, `AppUser` y `UserBusinessPlatformPermission` son el modelo persistente. La conexión de origen no se duplica al descubrir páginas y perfiles: múltiples `SocialAccount` pueden compartir `ExternalConnectionId`; los perfiles conservan su comercio y plataforma. La unicidad de permiso es `(UserId, BusinessId, SocialPlatformId)`. Un registro revocado se conserva con `IsActive=0` para auditoría y se reactiva al reasignar.
+## Roles y responsabilidades
 
-`usp_Business_ListAuthorized` y `usp_SocialAccount_ListAuthorized` aplican el rol y el permiso en SQL. `usp_Permission_SaveForViewer` reemplaza el estado activo de las asignaciones en una transacción y permite revocación inmediata. Para cada nueva consulta de métricas, publicaciones o reportes, el procedimiento debe recibir `@UserId`, `@BusinessId` y `@SocialPlatformId` y aplicar la misma condición de `usp_SocialData_AuthorizationPredicate` en el `WHERE`; nunca se deben cargar todas las filas para filtrarlas después. El acceso OAuth del proveedor queda representado por `ExternalConnection` y es independiente de permisos internos.
+- Rol administrativo/bootstrap: sólo inicialización, cambios de esquema y provisioning.
+- Rol runtime: `ai_marketing_app` (configurable mediante `APP_DB_USER`), con credenciales separadas.
+- La API nunca utiliza la contraseña del rol administrativo.
+- Los permisos del runtime deben reducirse progresivamente a `USAGE` y `EXECUTE` de rutinas autorizadas; evitar DML directo general sobre tablas de negocio.
 
-El bootstrap es idempotente y agrega las tablas y procedimientos faltantes; los registros de negocio previos se preservan. En instalaciones ya inicializadas se puede ejecutar `npm run init:database` para aplicar esta versión del esquema.
+## Contrato de acceso a datos
 
-El login de aplicación queda sin permisos de lectura/escritura genéricos. El bootstrap de Administrador corre en un job aislado de inicialización; crea la cuenta sólo si aún no existe ningún Administrador.
+Las operaciones de negocio se implementan como funciones PL/pgSQL (o procedimientos cuando corresponda) por entidad. El parámetro `p_accion` representa la convención funcional equivalente a `@accion` de SQL Server; PostgreSQL no utiliza el prefijo literal `@`.
 
-La columna nullable `AppUser.PasswordHash` se agrega de forma aditiva a bases existentes. El hash Argon2id se calcula en Node y se persiste mediante `usp_Auth_BootstrapAdministrator`; no se envía contraseña en claro a SQL. El procedimiento obtiene un application lock exclusivo dentro de una transacción para evitar dos bootstraps concurrentes. `app_user` tiene `DENY EXECUTE` en este SP; sólo el job aislado con acceso de inicialización lo invoca. La tabla y registros preexistentes no se eliminan.
+Acciones habituales: `save`, `get`, `list`, `update`, `delete`. Cada rutina valida acción, parámetros, permisos, invariantes y devuelve un contrato estable. Las rutinas deben ser pequeñas, idempotentes cuando corresponda y versionadas en `backend/src/Infrastructure/Database/StoredProcedures/`.
 
-Las operaciones relacionales de negocio siempre se implementarán como SP versionados en `backend/src/Infrastructure/Database/StoredProcedures/`, con parámetros tipados y permisos mínimos.
+Los repositorios de Infrastructure son la única capa runtime autorizada para invocar estas rutinas. Controladores, casos de uso y servicios no ejecutan SQL. DDL, GRANT/REVOKE y provisioning son excepciones limitadas a inicializadores/migraciones ejecutados fuera del runtime API.
 
-## Backups y restauración
+## Modelo existente y autorización
 
-El volumen protege frente a recrear contenedores, pero no sustituye backups. En despliegue real, programa backups completos y de log hacia almacenamiento separado del host, cifra y controla el acceso. Prueba restauraciones periódicamente. Un respaldo del volumen requiere una parada consistente o herramientas de backup SQL Server; no copies archivos `.mdf` activos como estrategia de respaldo.
+La base existente contiene entidades de usuarios, negocios, plataformas sociales, cuentas sociales, conexiones externas, permisos por negocio/plataforma, sesiones y auditoría. Se deben reutilizar estos límites y conexiones en Social Intelligence; no crear un segundo sistema OAuth.
 
-Para restaurar, recupera el backup con SQL Server (`RESTORE DATABASE`) en una instancia compatible y valida la base antes de reanudar la API. `docker compose down` conserva los volúmenes; `down -v` los elimina.
+Las funciones que devuelven datos deben aplicar autorización en base de datos: validar usuario activo, rol, negocio solicitado y permisos asignados. Un Viewer sólo puede leer los negocios/plataformas autorizados; Administrador mantiene las facultades administrativas definidas por la aplicación. El middleware HTTP es defensa adicional, no sustituto de autorización en persistencia.
 
-## Compatibilidad de CPU
+## Inicialización y scripts existentes
 
-La imagen oficial de SQL Server Linux solo está soportada en hosts Linux x86-64 Intel/AMD. Microsoft declara que la emulación/traducción (QEMU, Rosetta, Prism) no está probada ni soportada. Compose fija `platform: linux/amd64` para intentar su ejecución en el Mac M3 mediante emulación de Docker Desktop; eso no convierte la combinación en soportada. Cabe esperar arranque y consultas más lentos, mayor consumo de CPU y posibles fallos. Producción debe usar Linux x86-64 soportado o un servicio SQL Server administrado. El resultado real del intento local se reporta tras ejecutar Compose.
+`backend/src/Infrastructure/Database/initialize.js` usa el pool PostgreSQL para provisionar el rol runtime, aplicar scripts SQL versionados y configurar grants. Entre los scripts actualmente aplicados están:
+
+- `postgresql-phase-2.sql`
+- `postgresql-meta-integration.sql`
+- `postgresql-whatsapp.sql`
+
+Otros scripts PostgreSQL específicos (por ejemplo Photobook) se aplican de acuerdo con la migración/feature correspondiente; no asumir que todo archivo SQL se ejecuta automáticamente.
+
+El repositorio conserva scripts SQL Server históricos y el paquete `mssql`; están fuera del camino de ejecución PostgreSQL activo. La limpieza de estos artefactos requiere inventario de imports, tests, pipelines y despliegues, y no forma parte de la formalización documental.
+
+## Backups, restauración y operación
+
+El volumen Docker protege frente a recreación de contenedores, pero no sustituye backups. En producción:
+- Programar backups completos y WAL/PITR según RPO/RTO acordados.
+- Copiar backups cifrados fuera del host/servidor.
+- Probar restauraciones periódicamente en una instancia aislada.
+- Monitorizar conexiones, locks, espacio, autovacuum y crecimiento.
+- Mantener límites de pool acordes con `max_connections`.
+- Aplicar actualizaciones menores de PostgreSQL con ventana y rollback.
+- No ejecutar `docker compose down -v` como procedimiento normal.
+
+La restauración debe validarse antes de reanudar el tráfico de API.
