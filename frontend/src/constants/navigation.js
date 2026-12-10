@@ -1,10 +1,11 @@
 import {
   LayoutDashboard, GitCompareArrows, FileBarChart2, Sparkles, MessageCircle, Share2, UsersRound, Settings2, BookImage,
-  Facebook, Instagram, Music2, Server, ImagePlus,
+  Facebook, Instagram, Music2, Server, ImagePlus, Radar,
 } from 'lucide-react';
 
 export const primaryNavigation = [
   { label: 'Dashboard', to: '/', icon: LayoutDashboard, exact: true },
+  { label: 'Social Intelligence', to: '/social-intelligence', icon: Radar },
   { label: 'Facebook', to: '/channels/facebook', icon: Facebook, channel: 'facebook' },
   { label: 'Instagram', to: '/channels/instagram', icon: Instagram, channel: 'instagram' },
   { label: 'TikTok', to: '/channels/tiktok', icon: Music2, channel: 'tiktok' },
@@ -21,7 +22,7 @@ export const primaryNavigation = [
 ];
 
 export const pageNames = {
-  '/': 'Dashboard', '/comparison': 'Comparación de canales', '/reports': 'Reportes', '/ai': 'Inteligencia Artificial',
+  '/': 'Dashboard', '/social-intelligence': 'Social Intelligence', '/comparison': 'Comparación de canales', '/reports': 'Reportes', '/ai': 'Inteligencia Artificial',
   '/whatsapp': 'WhatsApp', '/connections': 'Conexiones', '/photobook': 'Photobook', '/photo-editor': 'Photo Editor', '/users': 'Usuarios', '/settings': 'Ajustes',
   '/server-monitoring': 'Monitoreo del servidor', '/channels/facebook': 'Facebook', '/channels/instagram': 'Instagram', '/channels/tiktok': 'TikTok',
 };
