@@ -16,7 +16,7 @@ Se solicitó resolver la contradicción antes de iniciar Social Intelligence. El
 1. PostgreSQL 17 será el único motor relacional para nuevas funcionalidades y evolución del sistema.
 2. `pg` será el único driver relacional de runtime para nuevas implementaciones.
 3. Las operaciones de negocio se encapsularán en funciones PL/pgSQL o procedimientos PostgreSQL, organizados por entidad.
-4. Cada rutina de entidad centralizará las acciones mediante `p_accion` cuando aplique. Es la equivalencia funcional de `@accion`; PostgreSQL no admite la sintaxis literal `@accion`.
+4. Para entidades nuevas y contratos que se refactoricen, las rutinas de entidad centralizarán las acciones mediante `p_accion` cuando aplique. Es la equivalencia funcional de `@accion`; PostgreSQL no admite la sintaxis literal `@accion`. Las funciones `usp_*` existentes conservan sus firmas actuales hasta que una migración específica demuestre que es seguro unificarlas; no se hará una reescritura masiva.
 5. Los repositorios de Infrastructure serán la única capa runtime que invoque estas rutinas. No se permite SQL de negocio ad hoc desde Presentation, Application o Domain.
 6. DDL, grants, provisioning y migraciones quedan limitados a scripts/bootstrap de Infrastructure ejecutados fuera del proceso API runtime.
 7. El rol de aplicación tendrá mínimo privilegio; no usará el rol administrativo ni acceso DML general innecesario.
@@ -62,6 +62,7 @@ Esta ADR formaliza la decisión y la documentación. **No migra datos, no elimin
 ## Plan de seguimiento
 
 1. Actualizar el Plan Maestro y documentación operativa para reflejar PostgreSQL.
+2. Mantener los contratos de persistencia existentes y refactorizarlos sólo con análisis de dependencias, migración compatible y pruebas.
 2. Auditar referencias a SQL Server/mssql en runtime, tests, workflows y despliegues.
 3. Definir estrategia de permisos mínimos PostgreSQL sin romper módulos existentes.
 4. Validar backups y restauración en entorno aislado.
