@@ -891,6 +891,13 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .si-business-field { display:grid; gap:6px; min-width:240px; color:#727782; font-size:11px; font-weight:650; }
 .si-business-field select,.si-form-field select,.si-form-field textarea { width:100%; border:1px solid #e5e8ee; border-radius:9px; background:#fff; color:#343841; padding:10px 12px; font-size:12px; outline:none; }
 .si-form-card { margin-bottom:18px; }
+.si-form-options { display:grid; align-content:start; gap:14px; }
+.si-form-options .si-form-footer { align-self:stretch; }
+.si-notice ul { margin:8px 0 0; padding-left:17px; }
+.si-page-name a { display:inline-flex; align-items:center; gap:4px; }
+.si-empty > svg { margin-bottom:9px; }
+.si-empty .spin { animation:si-spin 1s linear infinite; }
+@keyframes si-spin { to { transform:rotate(360deg); } }
 .si-form-grid { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
 .si-form-field { display:grid; gap:7px; color:#626873; font-size:11px; font-weight:650; }
 .si-form-field textarea { min-height:145px; resize:vertical; line-height:1.6; font-weight:400; }
