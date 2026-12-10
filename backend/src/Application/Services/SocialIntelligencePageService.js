@@ -43,7 +43,7 @@ export function parseSocialPageUrl(value) {
       const isNamedPagePath = segments[0]?.toLowerCase() === 'pages' && segments.length === 3;
       const first = isNamedPagePath ? segments[1] : segments[0] || '';
       if (!first || RESERVED.facebook.has(first.toLowerCase())
-        || !/^[A-Za-z0-9.\\-_]{2,100}$/.test(first)
+        || !/^[A-Za-z0-9._-]{2,100}$/.test(first)
         || (!isNamedPagePath && segments.length !== 1)) {
         throw Object.assign(new Error('FACEBOOK_PAGE_URL_INVALID'), { code: 'PAGE_URL_INVALID' });
       }
