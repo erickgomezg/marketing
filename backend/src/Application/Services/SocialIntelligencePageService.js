@@ -15,7 +15,9 @@ export function parseSocialPageUrl(value) {
   }
   let url;
   try {
-    url = new URL(value.trim().startsWith('//') ? `https:${value.trim()}` : value.trim());
+    const input = value.trim();
+    const candidate = input.startsWith('//') ? `https:${input}` : (/^[a-z][a-z0-9+.-]*:\/\//i.test(input) ? input : `https://${input}`);
+    url = new URL(candidate);
   } catch {
     throw Object.assign(new Error('URL_INVALID'), { code: 'URL_INVALID' });
   }
@@ -38,12 +40,17 @@ export function parseSocialPageUrl(value) {
       handle = id;
       canonicalUrl = `https://www.facebook.com/profile.php?id=${id}`;
     } else {
-      const first = segments[0] || '';
-      if (!first || RESERVED.facebook.has(first.toLowerCase()) || !/^[A-Za-z0-9.\-_]{2,100}$/.test(first)) {
+      const isNamedPagePath = segments[0]?.toLowerCase() === 'pages' && segments.length === 3;
+      const first = isNamedPagePath ? segments[1] : segments[0] || '';
+      if (!first || RESERVED.facebook.has(first.toLowerCase())
+        || !/^[A-Za-z0-9.\\-_]{2,100}$/.test(first)
+        || (!isNamedPagePath && segments.length !== 1)) {
         throw Object.assign(new Error('FACEBOOK_PAGE_URL_INVALID'), { code: 'PAGE_URL_INVALID' });
       }
       handle = first;
-      canonicalUrl = `https://www.facebook.com/${segments.map(encodeURIComponent).join('/')}`;
+      canonicalUrl = isNamedPagePath
+        ? `https://www.facebook.com/pages/${encodeURIComponent(segments[1])}/${encodeURIComponent(segments[2])}`
+        : `https://www.facebook.com/${encodeURIComponent(first)}`;
     }
   } else if (platform === 'instagram') {
     const first = segments[0] || '';
