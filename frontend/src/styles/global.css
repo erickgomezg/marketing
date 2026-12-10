@@ -884,3 +884,43 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   .whatsapp-configure-button { margin-left:0; }
   .whatsapp-default-group-heading { align-items:flex-start; }
 }
+
+
+/* Social Intelligence */
+.si-toolbar { display:flex; align-items:flex-end; justify-content:space-between; gap:16px; margin-bottom:18px; }
+.si-business-field { display:grid; gap:6px; min-width:240px; color:#727782; font-size:11px; font-weight:650; }
+.si-business-field select,.si-form-field select,.si-form-field textarea { width:100%; border:1px solid #e5e8ee; border-radius:9px; background:#fff; color:#343841; padding:10px 12px; font-size:12px; outline:none; }
+.si-form-card { margin-bottom:18px; }
+.si-form-grid { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+.si-form-field { display:grid; gap:7px; color:#626873; font-size:11px; font-weight:650; }
+.si-form-field textarea { min-height:145px; resize:vertical; line-height:1.6; font-weight:400; }
+.si-form-field select { min-height:39px; }
+.si-form-help { color:#969ba5; font-size:10px; font-weight:400; line-height:1.5; }
+.si-form-footer { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-top:14px; }
+.si-primary-button { display:inline-flex; align-items:center; justify-content:center; gap:8px; min-height:38px; padding:0 15px; border:0; border-radius:9px; color:#fff; background:#2773f5; font-size:11px; font-weight:650; }
+.si-primary-button:disabled { opacity:.55; cursor:not-allowed; }
+.si-notice { margin:12px 0 0; padding:10px 12px; border-radius:8px; background:#f0f6ff; color:#285a9e; font-size:11px; }
+.si-error { background:#fff2f0; color:#a23e32; }
+.si-table-wrap { overflow-x:auto; }
+.si-table { width:100%; border-collapse:collapse; min-width:720px; }
+.si-table th { padding:11px 12px; color:#969ba5; font-size:9px; font-weight:700; letter-spacing:.5px; text-align:left; border-bottom:1px solid #eef0f3; }
+.si-table td { padding:13px 12px; color:#555b65; font-size:11px; border-bottom:1px solid #f1f2f5; vertical-align:middle; }
+.si-table tr:last-child td { border-bottom:0; }
+.si-page-name { display:grid; gap:4px; min-width:160px; }
+.si-page-name strong { color:#30343b; font-size:11px; font-weight:650; }
+.si-page-name a { color:#7c8490; font-size:10px; overflow-wrap:anywhere; }
+.si-status { display:inline-flex; align-items:center; gap:6px; padding:5px 8px; border-radius:20px; background:#fff6e8; color:#9a6717; font-size:9px; white-space:nowrap; }
+.si-status:before { content:''; width:5px; height:5px; border-radius:50%; background:currentColor; }
+.si-status-active { background:#eaf8f0; color:#25804c; }
+.si-status-paused { background:#f0f1f4; color:#747984; }
+.si-empty { padding:36px 15px; text-align:center; color:#9399a3; font-size:11px; }
+.si-empty strong { display:block; margin-bottom:6px; color:#424750; font-size:13px; }
+.si-security-note { display:flex; align-items:flex-start; gap:10px; margin-top:16px; padding:14px; border:1px solid #e9edf4; border-radius:10px; background:#fbfcfe; color:#777e89; font-size:10px; line-height:1.5; }
+.si-security-note strong { display:block; margin-bottom:3px; color:#454b55; font-size:10px; }
+@media(max-width:700px) {
+  .si-toolbar { align-items:stretch; flex-direction:column; }
+  .si-business-field { min-width:0; }
+  .si-form-grid { grid-template-columns:1fr; }
+  .si-form-footer { align-items:stretch; flex-direction:column; }
+  .si-primary-button { width:100%; }
+}
