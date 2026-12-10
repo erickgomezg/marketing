@@ -28,3 +28,10 @@ El módulo necesita registrar URLs de clientes y competidores para Facebook, Ins
 - La captura histórica requiere un hito separado de resolución de perfiles y autorización.
 - Las métricas disponibles para competidores pueden ser menores que las de páginas propias.
 - El scheduler y los workers se incorporarán cuando exista un contrato de captura estable por proveedor.
+
+## Capacidades oficiales confirmadas
+
+- Facebook competitor pages: PPCA/PPMA approval is required for public data; Page Insights remain tied to the Page's ANALYZE task and are not treated as competitor data.
+- Instagram competitor Business/Creator accounts: Business Discovery can return public profile data (including followers/media counts) and media counters from an authorized Instagram Business/Creator actor, subject to documented permissions and visibility limits.
+- TikTok Display API is creator-authorized. Research API exposes public account/video data but is for qualified non-commercial research; it is not a valid provider for this commercial marketing product.
+- The UI and data model must distinguish unsupported, unavailable and permission-required metrics from a measured zero.
