@@ -7,6 +7,7 @@ import { createMinioAdapter } from './Infrastructure/Storage/minio.js';
 import { createAuthRoutes } from './Presentation/Routes/googleAuthRoutes.js';
 import { createAccessRoutes } from './Presentation/Routes/accessRoutes.js';
 import { createMetaIntegrationRoutes } from './Presentation/Routes/metaIntegrationRoutes.js';
+import { createSocialIntelligenceRoutes } from './Presentation/Routes/socialIntelligenceRoutes.js';
 import { createWhatsAppIntegrationRoutes } from './Presentation/Routes/whatsappIntegrationRoutes.js';
 import { createPhotobookRoutes } from './Presentation/Routes/photobookRoutes.js';
 import { createPhotobookPortalRoutes } from './Presentation/Routes/photobookPortalRoutes.js';
@@ -31,6 +32,8 @@ import { GoogleOAuthProvider } from './Infrastructure/Providers/GoogleOAuthProvi
 import { MetaOAuthProvider } from './Infrastructure/Providers/MetaOAuthProvider.js';
 import { MetaTokenEncryptor } from './Infrastructure/Security/MetaTokenEncryptor.js';
 import { PostgresMetaConnectionRepository } from './Infrastructure/Repositories/PostgresMetaConnectionRepository.js';
+import { PostgresSocialIntelligenceRepository } from './Infrastructure/Repositories/PostgresSocialIntelligenceRepository.js';
+import { SocialIntelligencePageService } from './Application/Services/SocialIntelligencePageService.js';
 import { MetaConnectionService } from './Application/Services/MetaConnectionService.js';
 import { createAuthController } from './Presentation/Controllers/AuthController.js';
 import { PostgresUserRepository } from './Infrastructure/Repositories/PostgresUserRepository.js';
@@ -58,6 +61,7 @@ app.use('/auth/refresh', createRateLimiter({ windowMs: 15 * 60 * 1000, max: 30 }
 app.use('/auth/invitation/validate', createRateLimiter({ windowMs: 15 * 60 * 1000, max: 20 }));
 app.use('/auth/invitation/accept', createRateLimiter({ windowMs: 15 * 60 * 1000, max: 10 }));
 app.use('/integrations/meta/connect', createRateLimiter({ windowMs: 15 * 60 * 1000, max: 10 }));
+app.use('/social-intelligence/pages/bulk', createRateLimiter({ windowMs: 15 * 60 * 1000, max: 20 }));
 app.use('/photobook/sessions', createRateLimiter({ windowMs: 15 * 60 * 1000, max: 60 }));
 app.use('/photobook/sessions', createRateLimiter({ windowMs: 60 * 60 * 1000, max: 120 }));
 app.use('/photobook/public/:publicSlug/login', createRateLimiter({ windowMs: 15 * 60 * 1000, max: 5 }));
@@ -84,6 +88,8 @@ const metaConnectionService = new MetaConnectionService({
   encryptor: new MetaTokenEncryptor(),
 });
 app.use('/integrations/meta', createMetaIntegrationRoutes({ service: metaConnectionService, authenticate }));
+const socialIntelligencePageService = new SocialIntelligencePageService({ repository: new PostgresSocialIntelligenceRepository() });
+app.use('/social-intelligence', createSocialIntelligenceRoutes({ authenticate, requireAdministrator, service: socialIntelligencePageService }));
 app.use('/integrations/whatsapp', createWhatsAppIntegrationRoutes({ authenticate, requireAdministrator, repository: new PostgresWhatsAppRepository() }));
 const photobookRepository = new PostgresPhotobookRepository();
 const photobookStorage = new PhotobookMinioStorage();
