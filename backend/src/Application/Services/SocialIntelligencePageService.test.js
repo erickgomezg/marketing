@@ -45,3 +45,27 @@ test('bulk registration isolates invalid URLs and repeated URLs', async () => {
   assert.equal(result.rejected, 1);
   assert.equal(calls.length, 1);
 });
+
+test('a failed registration does not suppress a repeated URL in the same batch', async () => {
+  let attempts = 0;
+  const service = new SocialIntelligencePageService({
+    repository: {
+      async registerPage() {
+        attempts += 1;
+        if (attempts === 1) throw new Error('temporary database failure');
+        return { status: 'registered', pageId: 'page-2' };
+      },
+    },
+  });
+  const result = await service.registerBulk({
+    userId: 'user-1',
+    businessId: 'business-1',
+    pageType: 'competitor',
+    captureIntervalMinutes: 1440,
+    urls: ['https://instagram.com/brand/', 'https://instagram.com/brand/'],
+  });
+  assert.equal(result.rejected, 1);
+  assert.equal(result.registered, 1);
+  assert.equal(result.duplicates, 0);
+  assert.equal(attempts, 2);
+});
