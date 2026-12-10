@@ -1,36 +1,49 @@
-# Arquitectura de Fase 0
+# Arquitectura vigente
 
-## Servicios
+**Estado:** PostgreSQL 17 es el motor relacional definitivo (ADR-DB-001). Este documento describe la arquitectura activa observada en la rama `dev`; no implica que todos los módulos funcionales estén terminados.
 
-Compose levanta Nginx, frontend, backend, SQL Server, Redis y MinIO, además de inicializadores de una sola ejecución: `database-init` prepara la base y login de aplicación, `admin-bootstrap` crea el primer Administrador si falta y `minio-init` crea el bucket idempotentemente. Las imágenes oficiales de MinIO no están disponibles en los registros públicos consultados; el servicio usa una imagen endurecida de Chainguard, fijada por digest, que incluye el servidor MinIO.
+## Servicios y runtime
 
-- **Nginx:** única entrada HTTP publicada; enruta `/api/` al backend y `/` al frontend.
-- **Frontend:** React/Vite en desarrollo; imagen estática Nginx en producción.
-- **Backend:** Express expone controles de salud y conecta a los tres servicios mediante adaptadores separados.
-- **SQL Server:** única base relacional, con volumen persistente.
-- **Redis:** servicio de cache independiente, con AOF y volumen.
-- **MinIO:** almacenamiento de objetos con volumen y bucket inicial.
+Docker Compose define Nginx, frontend, backend, PostgreSQL 17, Redis y MinIO, además de jobs de inicialización separados. PostgreSQL usa el volumen `postgres_data`; Redis y MinIO tienen volúmenes independientes.
 
-## Redes y comunicación
+- **Nginx:** única entrada HTTP publicada; enruta frontend y API.
+- **Frontend:** React/Vite y build estático para producción.
+- **Backend:** Node.js/Express organizado en Clean Architecture.
+- **PostgreSQL:** base relacional primaria; red interna, volumen persistente.
+- **Redis:** cache/colas; no sustituye la persistencia relacional.
+- **MinIO:** almacenamiento de objetos.
 
-La red `web` conecta Nginx con frontend y backend. La red `data` es interna y conecta backend e inicializadores con SQL Server, Redis y MinIO; no publica puertos de datos al host. Nginx es la única puerta de entrada. Las dependencias de arranque esperan healthchecks o la finalización correcta de inicializadores.
+La API runtime utiliza el rol PostgreSQL restringido `ai_marketing_app`; `database-init` y `admin-bootstrap` son procesos separados con credenciales de bootstrap. El secreto administrativo no debe llegar al contenedor backend runtime.
 
-## Clean Architecture
+## Clean Architecture y acceso a datos
 
-`backend/src/Domain`, `Application`, `Infrastructure` y `Presentation` organizan las capas del plan maestro. Las rutas llaman casos de uso/servicios; repositorios y adaptadores de SQL Server están en Infrastructure y ejecutan SP con `.execute()`. `main.js` actúa como composition root. El inicializador de base conserva comandos administrativos DDL/GRANT mediante el pool de Infrastructure.
+`Domain`, `Application`, `Infrastructure` y `Presentation` separan reglas de negocio, casos de uso, adaptadores y HTTP. Los casos de uso no dependen del driver `pg`.
 
-## Autenticación y autorización (Fase 2)
+Las operaciones de negocio se encapsulan en funciones/procedimientos PL/pgSQL versionados bajo `backend/src/Infrastructure/Database/StoredProcedures/`. Los repositorios de Infrastructure son la única capa runtime que invoca estas rutinas. Las consultas ad hoc quedan prohibidas en controladores, casos de uso y servicios de aplicación.
 
-El inicio Google usa `/auth/google` y `/auth/google/callback` con OpenID Connect authorization code, estado anti-CSRF, nonce y PKCE. El ID token se valida en servidor con `google-auth-library`; la identidad persistente se busca por Google `sub` y sólo se autentica una cuenta ya vinculada y activa. No se crean usuarios ni se vinculan identidades automáticamente. El login por contraseña valida el hash Argon2id y emite una cookie HttpOnly; el primer Administrador se configura con el bootstrap descrito en [bootstrap-admin.md](bootstrap-admin.md).
+Las funciones se organizan por entidad y aceptan `p_accion` para operaciones como `save`, `get`, `list`, `update` y `delete`, cuando tenga sentido. `p_accion` es la convención PostgreSQL equivalente a `@accion`; no es sintaxis literal de PostgreSQL. DDL, grants y provisioning se ejecutan únicamente desde scripts/bootstrap de Infrastructure, no desde endpoints de negocio.
 
-Las rutas `/access/*` requieren cookie `amm_access` (HttpOnly, SameSite=Lax; Secure en producción). El access JWT HS256 dura 15 minutos por defecto y su `sub` sólo sirve para recuperar `AppUser` activa mediante `usp_Auth_GetActiveUser`; rol y permisos se vuelven a leer de SQL. `AUTH_JWT_SECRET` debe tener al menos 32 caracteres. El refresh token rotatorio aún está pendiente.
+## Seguridad y autorización
 
-La lista de comercios y cuentas sociales sale de Stored Procedures que autorizan dentro de SQL. Endpoints de permisos solo admiten Administrador y la modificación llama a un procedimiento que comprueba de nuevo el rol. Cualquier endpoint nuevo de datos deberá incluir el usuario autenticado y los IDs solicitados en su Stored Procedure; una ruta de datos no debe responder usando únicamente el filtro del cliente.
+- JWT de acceso y cookie HttpOnly según la implementación vigente.
+- RBAC inicial: Administrador y Viewer.
+- El backend autentica y obtiene identidad/rol desde la persistencia; no confía en IDs o roles enviados por frontend.
+- Las rutinas que leen o modifican datos de un negocio deben recibir el usuario autenticado y validar autorización/aislamiento del negocio dentro de PostgreSQL.
+- Tokens externos cifrados en reposo; nunca registrarlos en logs.
+- Roles runtime con mínimo privilegio; no usar el rol administrativo desde la API.
 
-El frontend de Fase 1 aún renderiza métricas y usuarios mock. Estos mocks no representan datos autorizados ni se deben habilitar a Viewers en una integración real. Las APIs de Fase 2 establecen el límite backend; reemplazar las fuentes mock por estas APIs y conectar el proveedor de identidad es requisito previo a producción con datos de usuarios.
+Los nombres de roles actuales en algunas tablas son `Administrador` y `Viewer`; cualquier normalización debe realizarse con migración compatible y sin romper cuentas existentes.
 
-`database-init` usa `sa` para preparar la base y el login de aplicación. El job aislado `admin-bootstrap` usa `sa` sólo durante inicialización; la API se conecta como `app_user`, con `EXECUTE` general actual y `DENY` explícito sobre el SP del primer Administrador. El backend runtime nunca recibe la contraseña `sa`.
+## Integraciones
 
-## Salud y cierre
+Meta OAuth y las conexiones existentes deben reutilizarse. Social Intelligence no debe crear un segundo almacén OAuth ni duplicar credenciales. Facebook, Instagram y TikTok se integrarán mediante adaptadores/proveedores independientes, con capacidades documentadas por plataforma y permiso.
 
-`GET /health` confirma el proceso API. `GET /health/ready` abre/verifica el pool SQL, ejecuta `PING` en Redis y confirma que el bucket existe en MinIO. Devuelve HTTP 503 si cualquier dependencia falla. SIGTERM/SIGINT cierran el servidor y las conexiones de Redis/SQL.
+## Salud y operación
+
+`GET /health` valida el proceso API. `GET /health/ready` verifica PostgreSQL, Redis y MinIO. SIGTERM/SIGINT deben cerrar servidor y pools. Backups y restauraciones PostgreSQL deben probarse periódicamente; los volúmenes Docker no sustituyen backups externos.
+
+## Compatibilidad y legado
+
+El repositorio aún contiene artefactos históricos de SQL Server (por ejemplo, `mssql`, `sqlServer.js`, repositorios `Sql*`, scripts SQL Server y referencias antiguas del plan). No se deben usar para nuevas funcionalidades. Su eliminación se hará en una tarea separada después de un análisis de referencias, tests, workflows y despliegues. No se eliminarán automáticamente en este cambio documental.
+
+La definición Compose actual conserva un volumen `sqlserver_data` comentado como legado no montado. No representa un servicio SQL Server activo.
