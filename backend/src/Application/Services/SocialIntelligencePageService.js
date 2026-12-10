@@ -92,10 +92,10 @@ export class SocialIntelligencePageService {
           results.push({ input: rawUrl, status: 'duplicate_in_batch', platform: page.platform, canonicalUrl: page.canonicalUrl });
           continue;
         }
-        seen.add(duplicateKey);
         const stored = await this.repository.registerPage({
           userId, businessId, page: { ...page, pageType, captureIntervalMinutes },
         });
+        if (['registered','duplicate'].includes(stored.status)) seen.add(duplicateKey);
         results.push({ input: rawUrl, ...stored });
       } catch (error) {
         const code = error.code === 'PLATFORM_NOT_SUPPORTED' || error.code === 'PAGE_URL_INVALID' || error.code === 'URL_INVALID'
