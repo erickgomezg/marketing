@@ -112,10 +112,13 @@ BEGIN
     v_handle := nullif(p_payload->>'handle','');
     v_capture_interval := coalesce(nullif(p_payload->>'captureIntervalMinutes','')::integer,1440);
 
-    IF v_page_type NOT IN ('client','competitor')
+    IF v_page_type IS NULL OR v_page_type NOT IN ('client','competitor')
        OR v_url IS NULL OR length(v_url)>2048
        OR v_handle IS NULL OR length(v_handle)>120
-       OR v_capture_interval NOT BETWEEN 60 AND 10080 THEN
+       OR v_capture_interval NOT BETWEEN 60 AND 10080
+       OR (v_platform_code='facebook' AND v_url NOT LIKE 'https://www.facebook.com/%')
+       OR (v_platform_code='instagram' AND v_url NOT LIKE 'https://www.instagram.com/%')
+       OR (v_platform_code='tiktok' AND v_url NOT LIKE 'https://www.tiktok.com/@%') THEN
       RAISE EXCEPTION USING ERRCODE='22023', MESSAGE='Invalid page registration payload';
     END IF;
 
@@ -144,17 +147,32 @@ BEGIN
       RETURN;
     END IF;
 
-    INSERT INTO public.si_tracked_page(
-      business_id,social_platform_id,page_type,submitted_url,canonical_url,
-      normalized_handle,display_name,status,capture_interval_minutes,created_by_user_id
-    ) VALUES (
-      p_business_id,v_platform_id,v_page_type,
-      coalesce(nullif(p_payload->>'submittedUrl',''),v_url),
-      v_url,v_handle,
-      coalesce(nullif(p_payload->>'displayName',''),v_handle),
-      'PendingValidation',v_capture_interval,p_user_id
-    )
-    RETURNING page_id INTO v_page_id;
+    BEGIN
+      INSERT INTO public.si_tracked_page(
+        business_id,social_platform_id,page_type,submitted_url,canonical_url,
+        normalized_handle,display_name,status,capture_interval_minutes,created_by_user_id
+      ) VALUES (
+        p_business_id,v_platform_id,v_page_type,
+        coalesce(nullif(p_payload->>'submittedUrl',''),v_url),
+        v_url,v_handle,
+        coalesce(nullif(p_payload->>'displayName',''),v_handle),
+        'PendingValidation',v_capture_interval,p_user_id
+      )
+      RETURNING page_id INTO v_page_id;
+    EXCEPTION WHEN unique_violation THEN
+      SELECT page_id INTO v_page_id
+      FROM public.si_tracked_page
+      WHERE business_id=p_business_id
+        AND social_platform_id=v_platform_id
+        AND canonical_url=v_url;
+      RETURN NEXT jsonb_build_object(
+        'status','duplicate',
+        'pageId',v_page_id,
+        'platform',v_platform_code,
+        'canonicalUrl',v_url
+      );
+      RETURN;
+    END;
 
     INSERT INTO public.audit_log(actor_user_id,action,details)
     VALUES (
