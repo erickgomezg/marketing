@@ -453,6 +453,16 @@ Objetivo: dejar el esqueleto técnico del proyecto ejecutable y verificable medi
 - Backups y restauración.
 - Revisión de roles, grants y permisos mínimos de PostgreSQL.
 
+## FASE 13 — Social Intelligence
+
+- Registro masivo de URLs de Facebook, Instagram y TikTok por negocio.
+- Clasificación de páginas como cliente o competidor.
+- Validación de URLs, normalización y detección de duplicados.
+- Captura inicial (baseline) y snapshots históricos según capacidades oficiales de cada plataforma.
+- Seguimiento periódico configurable por página con workers desacoplados.
+- Métricas con procedencia, permisos, disponibilidad y fecha de observación.
+- Comparativas de clientes/competidores y dashboard de evolución.
+
 ## FASE 12 — Producción
 
 - Configuración de dominio y HTTPS.
