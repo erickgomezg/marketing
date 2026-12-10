@@ -15,7 +15,7 @@ PostgreSQL 17 es el único motor relacional aprobado para AI Marketing Manager. 
 
 Las operaciones de negocio se implementan como funciones PL/pgSQL (o procedimientos cuando corresponda) por entidad. El parámetro `p_accion` representa la convención funcional equivalente a `@accion` de SQL Server; PostgreSQL no utiliza el prefijo literal `@`.
 
-Acciones habituales: `save`, `get`, `list`, `update`, `delete`. Cada rutina valida acción, parámetros, permisos, invariantes y devuelve un contrato estable. Las rutinas deben ser pequeñas, idempotentes cuando corresponda y versionadas en `backend/src/Infrastructure/Database/StoredProcedures/`. Los contratos `usp_*` que ya existen mantienen sus firmas; `p_accion` se adopta para nuevas entidades y refactorizaciones aprobadas, no mediante una reescritura masiva.
+Acciones habituales: `save`, `get`, `list`, `update`, `delete`. Cada rutina valida acción, parámetros, permisos, invariantes y devuelve un contrato estable. Las rutinas deben ser pequeñas, idempotentes cuando corresponda y versionadas en `backend/src/Infrastructure/Database/StoredProcedures/`. Los contratos `usp_*` que ya existen mantienen sus firmas; `p_accion` se adopta para nuevas entidades y refactorizaciones aprobadas, no mediante una reescritura masiva. Los contratos `usp_*` que ya existen mantienen sus firmas; `p_accion` se adopta para nuevas entidades y refactorizaciones aprobadas, no mediante una reescritura masiva.
 
 Los repositorios de Infrastructure son la única capa runtime autorizada para invocar estas rutinas. Controladores, casos de uso y servicios no ejecutan SQL. DDL, GRANT/REVOKE y provisioning son excepciones limitadas a inicializadores/migraciones ejecutados fuera del runtime API.
 
