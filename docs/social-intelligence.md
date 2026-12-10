@@ -78,6 +78,48 @@ No se asigna `Active` durante el registro de URL.
 - No se utilizará scraping como proveedor principal ni se sortearán controles de acceso.
 - Cada métrica futura deberá guardar origen, permiso/capacidad, fecha de observación y estado de disponibilidad. Un dato no disponible no equivale a cero.
 
+## Matriz real de capacidades de plataforma (verificada en documentación oficial, diciembre 2026)
+
+### Facebook
+
+- Para páginas propias, la lectura de contenido depende de los permisos concedidos, el Page Access Token y las tareas asignadas al usuario.
+- Para páginas públicas de terceros, Meta documenta Page Public Content Access (PPCA) y Page Public Metadata Access (PPMA) como features de aprobación para leer datos públicos. La disponibilidad no se presume por tener un token OAuth.
+- La lectura de publicaciones públicas puede requerir PPCA. Los Page Insights privados requieren que el usuario pueda ejecutar la tarea `ANALYZE` sobre la página; no deben prometerse para competidores.
+- Page Insights tiene límites de disponibilidad y retención; algunas métricas se deprecian y no todas se actualizan en tiempo real.
+
+### Instagram
+
+- Meta Business Discovery permite consultar perfiles públicos de tipo Business o Creator de terceros desde un Instagram Business/Creator que actúe como cuenta consultante.
+- Los campos de perfil incluyen seguidores y cantidad de publicaciones; la expansión `media` puede devolver contadores de likes y comentarios en los medios compatibles.
+- Requiere Instagram API with Facebook Login y permisos `instagram_basic`, `instagram_manage_insights` y `pages_read_engagement`; si el rol de Page fue concedido vía Business Manager, Meta puede requerir además `ads_management` o `ads_read`.
+- Los perfiles personales, cuentas restringidas/age-gated o datos no expuestos por el endpoint no se tratarán como disponibles.
+- Insights privados de una cuenta competidora no se pueden inferir a partir de Business Discovery.
+
+### TikTok
+
+- Display API requiere que el creador autorice la aplicación y permite leer información básica del perfil y videos autorizados; no se debe asumir que expone seguidores o métricas de cualquier competidor.
+- Research API sí documenta follower_count y métricas de videos/comentarios, pero sus herramientas están destinadas a investigadores cualificados y proyectos no comerciales. La documentación oficial excluye expresamente a creadores, anunciantes y usuarios comerciales como elegibles.
+- Por tanto, el módulo no usará Research API para una plataforma comercial de marketing. Para competidores TikTok, cualquier proveedor externo debe pasar evaluación contractual, legal, de privacidad, licencia y estabilidad antes de integrarse.
+
+### Implicación para el producto
+
+El registro y seguimiento de URLs funciona para las tres plataformas, pero la captura efectiva será por capacidades:
+- Facebook: competidores públicos sólo después de aprobación PPCA/PPMA.
+- Instagram: competidores Business/Creator mediante Business Discovery, cuando haya una cuenta consultante autorizada.
+- TikTok: inicialmente cuentas que autoricen Display API; el seguimiento competitivo de perfiles ajenos queda bloqueado hasta encontrar una fuente comercial permitida.
+
+No se mostrarán métricas como cero cuando el dato esté restringido: se registrará `unavailable`, `permission_required` o `unsupported` con su causa.
+
+### Referencias oficiales
+
+- Meta Page: https://developers.facebook.com/docs/graph-api/reference/page/
+- Meta Page posts: https://developers.facebook.com/docs/graph-api/reference/page-post/
+- Meta Page Insights: https://developers.facebook.com/docs/graph-api/reference/page/insights/
+- Meta Instagram Business Discovery: https://developers.facebook.com/documentation/instagram-platform/instagram-graph-api/reference/ig-user/business_discovery
+- TikTok Display API: https://developers.tiktok.com/docs/en/display-api-overview
+- TikTok Research API eligibility: https://developers.tiktok.com/products/research-api/
+- TikTok Research API FAQ: https://developers.tiktok.com/docs/en/research-api-faq/
+
 ## Próximas entregas
 
 1. Resolver y validar perfiles contra proveedores oficiales, empezando por Meta.
