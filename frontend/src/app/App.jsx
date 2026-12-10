@@ -18,6 +18,7 @@ const PhotobookPortalGalleryPage = lazy(() => import('../modules/photobook/Photo
 const PhotoEditorPage = lazy(() => import('../modules/photo-editor/PhotoEditorPage.jsx'));
 const SettingsPage = lazy(() => import('../modules/settings/SettingsPage.jsx'));
 const ServerMonitoringPage = lazy(() => import('../modules/server-monitoring/ServerMonitoringPage.jsx'));
+const SocialIntelligencePage = lazy(() => import('../modules/social-intelligence/SocialIntelligencePage.jsx'));
 
 function Login({ onLogin, notice = '' }) {
   const [error, setError] = useState(() => notice || (new URLSearchParams(window.location.search).has('auth_error') ? 'No se pudo iniciar sesión. Verifica tus credenciales o la cuenta vinculada.' : ''));
@@ -79,10 +80,16 @@ export default function App() {
   if (status === 'anonymous') return <Routes><Route path="/accept-invitation" element={<AuthFlowPage />} /><Route path="/forgot-password" element={<AuthFlowPage />} /><Route path="/reset-password" element={<AuthFlowPage />} /><Route path="*" element={<Login notice={authNotice} onLogin={(profile) => { setAuthNotice(''); setUser(profile); setStatus('authenticated'); }} />} /></Routes>;
   return <AppShell activeAccount={activeAccount} onAccountChange={setActiveAccount} user={user} onLogout={logout}>
     {user.role === 'Viewer'
-      ? <div className="page"><h1>Dashboard disponible próximamente</h1><p>Tu sesión Viewer está activa. Las vistas comerciales se habilitarán cuando se conecten a datos autorizados.</p></div>
+      ? <Suspense fallback={<div className="page-loading"><span className="loading-spinner" /><span>Cargando vista…</span></div>}>
+        <Routes>
+          <Route path="/social-intelligence" element={<SocialIntelligencePage user={user} />} />
+          <Route path="*" element={<div className="page"><h1>Dashboard disponible próximamente</h1><p>Tu sesión Viewer está activa. Las vistas comerciales se habilitarán cuando se conecten a datos autorizados.</p></div>} />
+        </Routes>
+      </Suspense>
       : <Suspense fallback={<div className="page-loading"><span className="loading-spinner" /><span>Cargando vista…</span></div>}>
         <Routes>
           <Route path="/" element={<DashboardPage />} />
+          <Route path="/social-intelligence" element={<SocialIntelligencePage user={user} />} />
           <Route path="/channels/:channel" element={<ChannelPage />} />
           <Route path="/comparison" element={<ComparisonPage />} />
           <Route path="/reports" element={<ReportsPage />} />
