@@ -60,6 +60,18 @@ BEGIN
     IF p_business_id IS NULL THEN
       RAISE EXCEPTION USING ERRCODE='22023', MESSAGE='Business is required';
     END IF;
+    IF NOT EXISTS (
+      SELECT 1 FROM public.business
+      WHERE business_id=p_business_id AND status='Active'
+    ) THEN
+      RAISE EXCEPTION USING ERRCODE='42501', MESSAGE='Business is unavailable';
+    END IF;
+    IF v_role <> 'Administrador' AND NOT EXISTS (
+      SELECT 1 FROM public.user_business_platform_permission
+      WHERE user_id=p_user_id AND business_id=p_business_id AND is_active=true
+    ) THEN
+      RAISE EXCEPTION USING ERRCODE='42501', MESSAGE='User has no access to this business';
+    END IF;
     RETURN QUERY
     SELECT jsonb_build_object(
       'pageId', p.page_id,
