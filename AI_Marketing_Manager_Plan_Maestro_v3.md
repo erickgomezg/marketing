@@ -77,7 +77,7 @@ Toda operación relacional de negocio debe invocar una función PL/pgSQL version
 
 ### Una rutina por entidad y parámetro de acción
 
-Se organizarán las funciones por entidad y cada contrato CRUD/consulta de entidad centralizará sus operaciones mediante un parámetro de acción. En PostgreSQL el parámetro se denomina, por convención, `p_accion` (equivalente funcional al `@accion` de SQL Server; PostgreSQL no utiliza la sintaxis `@param`).
+Las funciones nuevas se organizarán por entidad y cada contrato CRUD/consulta de entidad centralizará sus operaciones mediante un parámetro de acción. En PostgreSQL el parámetro se denomina, por convención, `p_accion` (equivalente funcional al `@accion` de SQL Server; PostgreSQL no utiliza la sintaxis `@param`). Las funciones `usp_*` existentes conservan sus firmas hasta una refactorización específica y probada.
 
 Ejemplo conceptual:
 
