@@ -8,6 +8,12 @@ test('detects and canonicalizes Facebook page URLs', () => {
   assert.equal(page.canonicalUrl, 'https://www.facebook.com/JLCreativeStudio');
 });
 
+test('accepts URLs without a scheme and canonicalizes Facebook named-page paths', () => {
+  const page = parseSocialPageUrl('www.facebook.com/pages/Example-Page/123456789');
+  assert.equal(page.handle, 'Example-Page');
+  assert.equal(page.canonicalUrl, 'https://www.facebook.com/pages/Example-Page/123456789');
+});
+
 test('detects and canonicalizes Instagram profiles', () => {
   const page = parseSocialPageUrl('https://www.instagram.com/brand.name/?igsh=123');
   assert.equal(page.platform, 'instagram');
