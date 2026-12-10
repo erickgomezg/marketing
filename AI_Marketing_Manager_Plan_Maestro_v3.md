@@ -453,6 +453,16 @@ Objetivo: dejar el esqueleto técnico del proyecto ejecutable y verificable medi
 - Backups y restauración.
 - Revisión de roles, grants y permisos mínimos de PostgreSQL.
 
+## FASE 12 — Producción
+
+- Configuración de dominio y HTTPS.
+- Compose de producción.
+- Imágenes versionadas.
+- Despliegue repetible.
+- Monitoreo, logs y alertas.
+- Procedimiento de actualización y rollback.
+- Backup externo y recuperación.
+
 ## FASE 13 — Social Intelligence
 
 - Registro masivo de URLs de Facebook, Instagram y TikTok por negocio.
@@ -463,15 +473,6 @@ Objetivo: dejar el esqueleto técnico del proyecto ejecutable y verificable medi
 - Métricas con procedencia, permisos, disponibilidad y fecha de observación.
 - Comparativas de clientes/competidores y dashboard de evolución.
 
-## FASE 12 — Producción
-
-- Configuración de dominio y HTTPS.
-- Compose de producción.
-- Imágenes versionadas.
-- Despliegue repetible.
-- Monitoreo, logs y alertas.
-- Procedimiento de actualización y rollback.
-- Backup externo y recuperación.
 
 # 10. Convenciones y calidad
 
