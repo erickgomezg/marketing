@@ -81,6 +81,10 @@ export class SocialIntelligencePageService {
     return this.repository.listPages({ userId, businessId });
   }
 
+  getHistory({ userId, pageId }) {
+    return this.repository.getHistory({ userId, pageId });
+  }
+
   async registerBulk({ userId, businessId, urls, pageType, captureIntervalMinutes = 1440 }) {
     const seen = new Set();
     const results = [];
