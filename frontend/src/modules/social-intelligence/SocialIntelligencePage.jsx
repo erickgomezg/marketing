@@ -79,9 +79,9 @@ export default function SocialIntelligencePage({ user }) {
 
   const submit = async (event) => {
     event.preventDefault();
-    const inputUrls = urls.split(/\r?\n/).map((value) => value.trim()).filter(Boolean);
+    const inputUrls = [urls.trim()].filter(Boolean);
     if (!businessId || !inputUrls.length) {
-      setNotice({ kind: 'error', text: 'Selecciona un negocio e ingresa al menos una URL.' });
+      setNotice({ kind: 'error', text: 'Selecciona un negocio e ingresa la URL de una página.' });
       return;
     }
     setSubmitting(true);
@@ -134,12 +134,12 @@ export default function SocialIntelligencePage({ user }) {
     </div>
 
     {isAdministrator && <Card className="si-form-card">
-      <CardHeading title="Registrar páginas" subtitle="Pega una URL por línea. Puedes combinar Facebook, Instagram y TikTok." />
+      <CardHeading title="Registrar páginas" subtitle="Registra una página a la vez. Puedes agregar páginas de Facebook, Instagram o TikTok." />
       <form onSubmit={submit}>
         <div className="si-form-grid">
-          <label className="si-form-field">URLs de páginas
-            <textarea value={urls} onChange={(event) => setUrls(event.target.value)} placeholder={'https://www.facebook.com/miempresa\nhttps://www.instagram.com/miempresa/\nhttps://www.tiktok.com/@miempresa'} maxLength={100 * 2048} />
-            <span className="si-form-help">Hasta 100 URLs por envío. Los enlaces de publicaciones o videos no se registran como páginas.</span>
+          <label className="si-form-field">URL de la página
+            <input type="url" value={urls} onChange={(event) => setUrls(event.target.value)} placeholder="https://www.facebook.com/miempresa" required maxLength={2048} />
+            <span className="si-form-help">Agrega una sola página por registro. Los enlaces de publicaciones o videos no se registran como páginas.</span>
           </label>
           <div className="si-form-options">
             <label className="si-form-field">Tipo de página
