@@ -52,6 +52,8 @@ try {
   const socialIntelligenceGrants = [
     'REVOKE ALL ON public.si_tracked_page FROM %I',
     'GRANT EXECUTE ON FUNCTION public.usp_social_intelligence_page_manage(character varying, uuid, uuid, uuid, jsonb) TO %I',
+    'GRANT EXECUTE ON FUNCTION public.usp_social_intelligence_capture_manage(character varying, uuid, uuid, jsonb) TO %I',
+    'REVOKE ALL ON public.si_page_snapshot FROM %I',
   ];
   for (const template of socialIntelligenceGrants) {
     const result = await pool.query('SELECT format($1::text, $2::text) AS statement', [template, appUser]);
