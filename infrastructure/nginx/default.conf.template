@@ -81,8 +81,11 @@ server {
         add_header X-Content-Type-Options "nosniff" always;
     }
 
-    location /api/ {
-        proxy_pass http://backend:${API_PORT}/;
+    # Eliminar explícitamente el prefijo público /api antes de llegar a Express.
+    # Ejemplo: /api/auth/login -> /auth/login.
+    location ^~ /api/ {
+        rewrite ^/api/(.*)$ /$1 break;
+        proxy_pass http://backend:${API_PORT};
         proxy_http_version 1.1;
         proxy_set_header Host $host;
         proxy_set_header X-Real-IP $remote_addr;
