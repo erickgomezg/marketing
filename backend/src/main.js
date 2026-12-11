@@ -34,6 +34,8 @@ import { MetaTokenEncryptor } from './Infrastructure/Security/MetaTokenEncryptor
 import { PostgresMetaConnectionRepository } from './Infrastructure/Repositories/PostgresMetaConnectionRepository.js';
 import { PostgresSocialIntelligenceRepository } from './Infrastructure/Repositories/PostgresSocialIntelligenceRepository.js';
 import { SocialIntelligencePageService } from './Application/Services/SocialIntelligencePageService.js';
+import { SocialIntelligenceCaptureWorker } from './Application/Services/SocialIntelligenceCaptureWorker.js';
+import { PublicSocialPageCaptureProvider } from './Infrastructure/Providers/PublicSocialPageCaptureProvider.js';
 import { MetaConnectionService } from './Application/Services/MetaConnectionService.js';
 import { createAuthController } from './Presentation/Controllers/AuthController.js';
 import { PostgresUserRepository } from './Infrastructure/Repositories/PostgresUserRepository.js';
@@ -88,8 +90,11 @@ const metaConnectionService = new MetaConnectionService({
   encryptor: new MetaTokenEncryptor(),
 });
 app.use('/integrations/meta', createMetaIntegrationRoutes({ service: metaConnectionService, authenticate }));
-const socialIntelligencePageService = new SocialIntelligencePageService({ repository: new PostgresSocialIntelligenceRepository() });
+const socialIntelligenceRepository = new PostgresSocialIntelligenceRepository();
+const socialIntelligencePageService = new SocialIntelligencePageService({ repository: socialIntelligenceRepository });
 app.use('/social-intelligence', createSocialIntelligenceRoutes({ authenticate, requireAdministrator, service: socialIntelligencePageService }));
+const socialIntelligenceCaptureWorker = new SocialIntelligenceCaptureWorker({ repository: socialIntelligenceRepository, provider: new PublicSocialPageCaptureProvider() });
+socialIntelligenceCaptureWorker.start();
 app.use('/integrations/whatsapp', createWhatsAppIntegrationRoutes({ authenticate, requireAdministrator, repository: new PostgresWhatsAppRepository() }));
 const photobookRepository = new PostgresPhotobookRepository();
 const photobookStorage = new PhotobookMinioStorage();
@@ -148,6 +153,7 @@ async function shutdown(signal) {
   if (closing) return;
   closing = true;
   clearInterval(outboxTimer);
+  socialIntelligenceCaptureWorker.stop();
   console.log(JSON.stringify({ level: 'info', event: 'shutdown_started', signal }));
   server.close(async () => { await Promise.allSettled(Object.values(adapters).map((adapter) => adapter.close())); process.exit(0); });
   setTimeout(() => process.exit(1), 10000).unref();
