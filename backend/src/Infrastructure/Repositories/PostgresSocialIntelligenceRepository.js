@@ -14,4 +14,25 @@ export class PostgresSocialIntelligenceRepository {
     ]);
     return result.recordset[0] || { status: 'rejected', code: 'EMPTY_DATABASE_RESPONSE' };
   }
+
+  async getDuePages({ limit = 10 }) {
+    const result = await executeFunction('usp_social_intelligence_capture_manage', [
+      'due', null, null, JSON.stringify({ limit }),
+    ]);
+    return result.recordset;
+  }
+
+  async saveSnapshot({ pageId, snapshot }) {
+    const result = await executeFunction('usp_social_intelligence_capture_manage', [
+      'save', null, pageId, JSON.stringify(snapshot),
+    ]);
+    return result.recordset[0] || null;
+  }
+
+  async getHistory({ userId, pageId }) {
+    const result = await executeFunction('usp_social_intelligence_capture_manage', [
+      'history', userId, pageId, JSON.stringify({}),
+    ]);
+    return result.recordset;
+  }
 }
