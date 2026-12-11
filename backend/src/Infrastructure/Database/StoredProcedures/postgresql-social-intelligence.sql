@@ -209,3 +209,103 @@ END;
 $$;
 
 REVOKE ALL ON FUNCTION public.usp_social_intelligence_page_manage(varchar,uuid,uuid,uuid,jsonb) FROM PUBLIC;
+
+
+-- Historical public metadata snapshots. Metrics not exposed by the page remain NULL.
+CREATE TABLE IF NOT EXISTS public.si_page_snapshot (
+  snapshot_id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  page_id uuid NOT NULL REFERENCES public.si_tracked_page(page_id) ON DELETE CASCADE,
+  observed_at timestamptz NOT NULL DEFAULT now(),
+  availability varchar(30) NOT NULL CHECK (availability IN ('available','access_required','unavailable','unsupported')),
+  error_code varchar(80),
+  http_status integer,
+  page_title varchar(300),
+  description text,
+  image_url varchar(2048),
+  canonical_url varchar(2048),
+  follower_count bigint,
+  metrics_availability jsonb NOT NULL DEFAULT '{}'::jsonb,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS ix_si_page_snapshot_history ON public.si_page_snapshot(page_id, observed_at DESC);
+REVOKE ALL ON public.si_page_snapshot FROM PUBLIC;
+
+CREATE OR REPLACE FUNCTION public.usp_social_intelligence_capture_manage(
+  p_accion varchar(30), p_user_id uuid, p_page_id uuid, p_payload jsonb
+) RETURNS SETOF jsonb
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp
+AS $$
+DECLARE v_page record; v_snapshot_id uuid; v_role varchar(20);
+BEGIN
+  IF p_accion='due' THEN
+    RETURN QUERY
+      WITH due AS (
+        SELECT page_id FROM public.si_tracked_page
+        WHERE status IN ('PendingValidation','Active')
+          AND (next_capture_at IS NULL OR next_capture_at <= now())
+        ORDER BY coalesce(next_capture_at,created_at), created_at
+        LIMIT greatest(1,least(coalesce((p_payload->>'limit')::integer,10),25))
+        FOR UPDATE SKIP LOCKED
+      )
+      SELECT jsonb_build_object('pageId',p.page_id,'canonicalUrl',p.canonical_url,
+        'platform',sp.code,'captureIntervalMinutes',p.capture_interval_minutes)
+      FROM due d JOIN public.si_tracked_page p ON p.page_id=d.page_id
+      JOIN public.social_platform sp ON sp.social_platform_id=p.social_platform_id;
+    RETURN;
+  END IF;
+
+  IF p_accion='save' THEN
+    SELECT * INTO v_page FROM public.si_tracked_page WHERE page_id=p_page_id FOR UPDATE;
+    IF NOT FOUND THEN RAISE EXCEPTION USING ERRCODE='22023',MESSAGE='Page not found'; END IF;
+    INSERT INTO public.si_page_snapshot(page_id,availability,error_code,http_status,page_title,
+      description,image_url,canonical_url,follower_count,metrics_availability)
+    VALUES(p_page_id,
+      coalesce(p_payload->>'availability','unavailable'),
+      p_payload->>'errorCode',
+      nullif(p_payload->>'httpStatus','')::integer,
+      left(p_payload->>'pageTitle',300),p_payload->>'description',
+      p_payload->>'imageUrl',p_payload->>'canonicalUrl',
+      nullif(p_payload->>'followerCount','')::bigint,
+      coalesce(p_payload->'metricsAvailability','{}'::jsonb))
+    RETURNING snapshot_id INTO v_snapshot_id;
+    UPDATE public.si_tracked_page SET
+      status=CASE p_payload->>'availability'
+        WHEN 'available' THEN 'Active'
+        WHEN 'access_required' THEN 'AccessRequired'
+        WHEN 'unsupported' THEN 'Unavailable'
+        ELSE 'PendingValidation' END,
+      validation_error_code=p_payload->>'errorCode',
+      last_capture_at=now(),
+      next_capture_at=now()+make_interval(mins=>capture_interval_minutes),
+      updated_at=now()
+    WHERE page_id=p_page_id;
+    RETURN NEXT jsonb_build_object('snapshotId',v_snapshot_id,'pageId',p_page_id);
+    RETURN;
+  END IF;
+
+  IF p_accion='history' THEN
+    SELECT role INTO v_role FROM public.app_user WHERE user_id=p_user_id AND is_active=true;
+    IF v_role IS NULL THEN RAISE EXCEPTION USING ERRCODE='42501',MESSAGE='Active user required'; END IF;
+    IF NOT EXISTS (
+      SELECT 1 FROM public.si_tracked_page p
+      WHERE p.page_id=p_page_id AND (
+        v_role='Administrador' OR EXISTS (
+          SELECT 1 FROM public.user_business_platform_permission perm
+          WHERE perm.user_id=p_user_id AND perm.business_id=p.business_id
+            AND perm.social_platform_id=p.social_platform_id AND perm.is_active=true
+        )
+      )
+    ) THEN RAISE EXCEPTION USING ERRCODE='42501',MESSAGE='Page access denied'; END IF;
+    RETURN QUERY SELECT jsonb_build_object(
+      'snapshotId',s.snapshot_id,'observedAt',s.observed_at,'availability',s.availability,
+      'errorCode',s.error_code,'httpStatus',s.http_status,'pageTitle',s.page_title,
+      'description',s.description,'imageUrl',s.image_url,'canonicalUrl',s.canonical_url,
+      'followerCount',s.follower_count,'metricsAvailability',s.metrics_availability)
+      FROM public.si_page_snapshot s WHERE s.page_id=p_page_id
+      ORDER BY s.observed_at DESC LIMIT 100;
+    RETURN;
+  END IF;
+  RAISE EXCEPTION USING ERRCODE='22023',MESSAGE='Unsupported capture action';
+END;
+$$;
+REVOKE ALL ON FUNCTION public.usp_social_intelligence_capture_manage(varchar,uuid,uuid,jsonb) FROM PUBLIC;
