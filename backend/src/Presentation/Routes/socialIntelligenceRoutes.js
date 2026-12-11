@@ -17,6 +17,12 @@ export function createSocialIntelligenceRoutes({ authenticate, requireAdministra
     } catch (error) { next(error); }
   });
 
+  router.get('/pages/:pageId/snapshots', async (request, response, next) => {
+    if (!UUID_PATTERN.test(request.params.pageId || '')) return response.status(400).json({ error: 'Página inválida.' });
+    try { response.set('Cache-Control','no-store'); response.json(await service.getHistory({ userId: request.auth.UserId, pageId: request.params.pageId })); }
+    catch (error) { next(error); }
+  });
+
   router.post('/pages/bulk', requireAdministrator, async (request, response, next) => {
     const { businessId, urls, pageType, captureIntervalMinutes } = request.body || {};
     if (!UUID_PATTERN.test(businessId || '')
