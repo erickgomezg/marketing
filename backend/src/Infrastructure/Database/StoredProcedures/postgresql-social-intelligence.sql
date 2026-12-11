@@ -246,10 +246,13 @@ BEGIN
         ORDER BY coalesce(next_capture_at,created_at), created_at
         LIMIT greatest(1,least(coalesce((p_payload->>'limit')::integer,10),25))
         FOR UPDATE SKIP LOCKED
+      ), claimed AS (
+        UPDATE public.si_tracked_page p SET next_capture_at=now()+interval '5 minutes'
+        FROM due WHERE p.page_id=due.page_id RETURNING p.page_id
       )
       SELECT jsonb_build_object('pageId',p.page_id,'canonicalUrl',p.canonical_url,
         'platform',sp.code,'captureIntervalMinutes',p.capture_interval_minutes)
-      FROM due d JOIN public.si_tracked_page p ON p.page_id=d.page_id
+      FROM claimed d JOIN public.si_tracked_page p ON p.page_id=d.page_id
       JOIN public.social_platform sp ON sp.social_platform_id=p.social_platform_id;
     RETURN;
   END IF;
