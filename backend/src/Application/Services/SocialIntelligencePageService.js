@@ -96,9 +96,19 @@ export class SocialIntelligencePageService {
           results.push({ input: rawUrl, status: 'duplicate_in_batch', platform: page.platform, canonicalUrl: page.canonicalUrl });
           continue;
         }
-        const stored = await this.repository.registerPage({
-          userId, businessId, page: { ...page, pageType, captureIntervalMinutes },
-        });
+        let stored;
+        try {
+          stored = await this.repository.registerPage({
+            userId, businessId, page: { ...page, pageType, captureIntervalMinutes },
+          });
+        } catch (error) {
+          const databaseCode = error.code === '42501' ? 'DATABASE_PERMISSION_DENIED'
+            : ['42P01', '42883', '42703'].includes(error.code) ? 'DATABASE_SCHEMA_NOT_READY'
+              : ['23503', '23505', '23514', '22023'].includes(error.code) ? 'DATABASE_CONSTRAINT'
+                : 'DATABASE_ERROR';
+          results.push({ input: rawUrl, status: 'rejected', code: databaseCode });
+          continue;
+        }
         if (['registered','duplicate'].includes(stored.status)) seen.add(duplicateKey);
         results.push({ input: rawUrl, ...stored });
       } catch (error) {
