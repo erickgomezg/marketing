@@ -14,7 +14,7 @@ function meta(html, key) {
   for (const pattern of patterns) { const match=html.match(pattern); if(match) return decode(match[1]).slice(0,2000); }
   return null;
 }
-function title(html) { return decode(html.match(/<title[^>]*>([\\s\\S]*?)<\\/title>/i)?.[1]?.replace(/<[^>]+>/g,'').trim() || '').slice(0,300) || null; }
+function title(html) { return decode(html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1]?.replace(/<[^>]+>/g,'').trim() || '').slice(0,300) || null; }
 
 export class PublicSocialPageCaptureProvider {
   async capture({ url }) {
