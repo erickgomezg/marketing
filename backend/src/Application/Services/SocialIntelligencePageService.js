@@ -1,0 +1,117 @@
+const PLATFORM_HOSTS = {
+  facebook: new Set(['facebook.com','www.facebook.com','m.facebook.com','fb.com','www.fb.com']),
+  instagram: new Set(['instagram.com','www.instagram.com']),
+  tiktok: new Set(['tiktok.com','www.tiktok.com','m.tiktok.com']),
+};
+const RESERVED = {
+  facebook: new Set(['watch','groups','events','marketplace','gaming','help','business','login','share','reel','stories']),
+  instagram: new Set(['p','reel','reels','stories','explore','direct','accounts','about']),
+  tiktok: new Set(['discover','foryou','following','upload','live','tag','music']),
+};
+
+export function parseSocialPageUrl(value) {
+  if (typeof value !== 'string' || value.trim().length < 8 || value.trim().length > 2048) {
+    throw Object.assign(new Error('URL_INVALID'), { code: 'URL_INVALID' });
+  }
+  let url;
+  try {
+    const input = value.trim();
+    const candidate = input.startsWith('//') ? `https:${input}` : (/^[a-z][a-z0-9+.-]*:\/\//i.test(input) ? input : `https://${input}`);
+    url = new URL(candidate);
+  } catch {
+    throw Object.assign(new Error('URL_INVALID'), { code: 'URL_INVALID' });
+  }
+  if (!['http:','https:'].includes(url.protocol) || url.username || url.password) {
+    throw Object.assign(new Error('URL_INVALID'), { code: 'URL_INVALID' });
+  }
+
+  const hostname = url.hostname.toLowerCase().replace(/^www\./,'www.');
+  const platform = Object.keys(PLATFORM_HOSTS).find((key) => PLATFORM_HOSTS[key].has(hostname));
+  if (!platform) throw Object.assign(new Error('PLATFORM_NOT_SUPPORTED'), { code: 'PLATFORM_NOT_SUPPORTED' });
+
+  const segments = url.pathname.split('/').filter(Boolean);
+  let handle = '';
+  let canonicalUrl = '';
+
+  if (platform === 'facebook') {
+    if (segments[0]?.toLowerCase() === 'profile.php') {
+      const id = url.searchParams.get('id');
+      if (!id || !/^[0-9]{5,30}$/.test(id)) throw Object.assign(new Error('FACEBOOK_PAGE_URL_INVALID'), { code: 'PAGE_URL_INVALID' });
+      handle = id;
+      canonicalUrl = `https://www.facebook.com/profile.php?id=${id}`;
+    } else {
+      const isNamedPagePath = segments[0]?.toLowerCase() === 'pages' && segments.length === 3;
+      const first = isNamedPagePath ? segments[1] : segments[0] || '';
+      if (!first || RESERVED.facebook.has(first.toLowerCase())
+        || !/^[A-Za-z0-9._-]{2,100}$/.test(first)
+        || (!isNamedPagePath && segments.length !== 1)) {
+        throw Object.assign(new Error('FACEBOOK_PAGE_URL_INVALID'), { code: 'PAGE_URL_INVALID' });
+      }
+      handle = first;
+      canonicalUrl = isNamedPagePath
+        ? `https://www.facebook.com/pages/${encodeURIComponent(segments[1])}/${encodeURIComponent(segments[2])}`
+        : `https://www.facebook.com/${encodeURIComponent(first)}`;
+    }
+  } else if (platform === 'instagram') {
+    const first = segments[0] || '';
+    if (!first || RESERVED.instagram.has(first.toLowerCase()) || !/^[A-Za-z0-9._]{1,30}$/.test(first)) {
+      throw Object.assign(new Error('INSTAGRAM_PROFILE_URL_INVALID'), { code: 'PAGE_URL_INVALID' });
+    }
+    handle = first;
+    canonicalUrl = `https://www.instagram.com/${first.toLowerCase()}/`;
+  } else {
+    const first = segments[0] || '';
+    const match = first.match(/^@([A-Za-z0-9._]{2,24})$/);
+    if (!match || RESERVED.tiktok.has(match[1].toLowerCase())) {
+      throw Object.assign(new Error('TIKTOK_PROFILE_URL_INVALID'), { code: 'PAGE_URL_INVALID' });
+    }
+    handle = match[1];
+    canonicalUrl = `https://www.tiktok.com/@${match[1].toLowerCase()}`;
+  }
+
+  return { platform, handle, canonicalUrl, submittedUrl: value.trim(), displayName: handle };
+}
+
+export class SocialIntelligencePageService {
+  constructor({ repository }) {
+    this.repository = repository;
+  }
+
+  listPages({ userId, businessId }) {
+    return this.repository.listPages({ userId, businessId });
+  }
+
+  async registerBulk({ userId, businessId, urls, pageType, captureIntervalMinutes = 1440 }) {
+    const seen = new Set();
+    const results = [];
+    for (const rawUrl of urls) {
+      try {
+        const page = parseSocialPageUrl(rawUrl);
+        const duplicateKey = `${page.platform}:${page.canonicalUrl}`;
+        if (seen.has(duplicateKey)) {
+          results.push({ input: rawUrl, status: 'duplicate_in_batch', platform: page.platform, canonicalUrl: page.canonicalUrl });
+          continue;
+        }
+        const stored = await this.repository.registerPage({
+          userId, businessId, page: { ...page, pageType, captureIntervalMinutes },
+        });
+        if (['registered','duplicate'].includes(stored.status)) seen.add(duplicateKey);
+        results.push({ input: rawUrl, ...stored });
+      } catch (error) {
+        const code = error.code === 'PLATFORM_NOT_SUPPORTED' || error.code === 'PAGE_URL_INVALID' || error.code === 'URL_INVALID'
+          ? error.code
+          : 'REGISTRATION_FAILED';
+        results.push({ input: rawUrl, status: 'rejected', code });
+      }
+    }
+    const registered = results.filter((item) => item.status === 'registered').length;
+    const duplicates = results.filter((item) => ['duplicate','duplicate_in_batch'].includes(item.status)).length;
+    return {
+      total: results.length,
+      registered,
+      duplicates,
+      rejected: results.length - registered - duplicates,
+      results,
+    };
+  }
+}

@@ -168,3 +168,9 @@ test('decoded image dimensions reject zero, negative and invalid dimensions', ()
     assert.deepEqual(validateDecodedImageDimensions(width, height), { valid: false, reason: 'dimensions' });
   }
 });
+
+test('history snapshots preserve advanced color settings for undo and redo', () => {
+  const colorSettings = { levels: { inputBlack: 12, gamma: 1.2, inputWhite: 240, outputBlack: 0, outputWhite: 255 } };
+  const result = appendEditHistory([state()], 0, { ...state(), colorSettings });
+  assert.deepEqual(result.history[1].colorSettings, colorSettings);
+});

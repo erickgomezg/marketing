@@ -1,7 +1,7 @@
 # AI Marketing Manager
 ## Plan maestro de arquitectura y desarrollo
 
-**Versión:** 3.0  
+**Versión:** 3.1  
 **Estado:** Reinicio del proyecto desde FASE 0  
 **Objetivo:** Construir una plataforma de gestión de marketing multicanal, potenciada por IA, modular, segura y preparada para desplegarse mediante Docker Compose.
 
@@ -34,10 +34,10 @@ El backend Node.js debe aplicar Clean Architecture y separación de responsabili
 
 - **Domain:** entidades, reglas de dominio, contratos e invariantes.
 - **Application:** casos de uso, DTOs y coordinación de operaciones.
-- **Infrastructure:** SQL Server, repositorios, proveedores externos, Redis, MinIO y adaptadores.
+- **Infrastructure:** PostgreSQL/PLpgSQL, repositorios, proveedores externos, Redis, MinIO y adaptadores.
 - **Presentation:** rutas, controladores, middlewares y validadores HTTP.
 
-Las dependencias deben apuntar hacia el interior. Los casos de uso no deben depender de SQL Server, Express ni SDKs de proveedores.
+Las dependencias deben apuntar hacia el interior. Los casos de uso no deben depender de PostgreSQL, Express ni SDKs de proveedores.
 
 Estructura orientativa:
 
@@ -67,49 +67,43 @@ backend/src/
 └── main.js
 ```
 
-## 3.2 SQL Server y Stored Procedures: regla estricta
+## 3.2 PostgreSQL y funciones PL/pgSQL: regla definitiva
 
-Microsoft SQL Server será el único motor relacional del proyecto.
+PostgreSQL 17 será el único motor relacional del proyecto. Esta decisión sustituye la definición anterior de SQL Server documentada en la versión 3.0 del plan y queda formalizada mediante ADR-DB-001.
 
-**Está prohibido ejecutar consultas SQL directamente desde el código de la aplicación.** No se permiten `SELECT`, `INSERT`, `UPDATE`, `DELETE`, SQL concatenado, Query Builders ni consultas ad hoc desde controladores, casos de uso o repositorios.
+**Está prohibido ejecutar consultas SQL de negocio directamente desde controladores, casos de uso o servicios de aplicación.** No se permiten consultas ad hoc, SQL concatenado ni Query Builders para operaciones de negocio.
 
-Toda operación relacional debe invocar un Stored Procedure de SQL Server.
+Toda operación relacional de negocio debe invocar una función PL/pgSQL versionada (o procedimiento cuando el caso requiera semántica de procedimiento) desde un repositorio de Infrastructure. El driver `pg` sólo se utiliza en Infrastructure.
 
-Se utilizará el driver `mssql` únicamente desde Infrastructure. Los repositorios enviarán parámetros tipados y ejecutarán procedimientos mediante `.execute()`.
+### Una rutina por entidad y parámetro de acción
 
-### Un procedimiento por entidad
+Las funciones nuevas se organizarán por entidad y cada contrato CRUD/consulta de entidad centralizará sus operaciones mediante un parámetro de acción. En PostgreSQL el parámetro se denomina, por convención, `p_accion` (equivalente funcional al `@accion` de SQL Server; PostgreSQL no utiliza la sintaxis `@param`). Las funciones `usp_*` existentes conservan sus firmas hasta una refactorización específica y probada.
 
-Se utilizará un Stored Procedure por entidad, centralizando las operaciones mediante `@accion`. Ejemplo conceptual:
+Ejemplo conceptual:
 
 ```sql
-EXEC dbo.SP_USER
-    @accion = 'save',
-    @userName = N'Usuario',
-    @email = N'usuario@ejemplo.com';
+SELECT *
+FROM public.fn_user(
+  p_accion => 'get',
+  p_user_id => '00000000-0000-0000-0000-000000000000'
+);
 ```
 
-Acciones comunes, cuando correspondan:
-
-- `save`: crear.
-- `get`: obtener un registro.
-- `list`: listar o buscar con filtros/paginación.
-- `update`: actualizar.
-- `delete`: eliminar o aplicar baja lógica.
+Acciones comunes, cuando correspondan: `save`, `get`, `list`, `update`, `delete`. La rutina debe rechazar acciones desconocidas y validar parámetros requeridos.
 
 Reglas adicionales:
+- Las funciones se versionan en `backend/src/Infrastructure/Database/StoredProcedures/` (se conserva el nombre histórico del directorio; contiene SQL PL/pgSQL).
+- El acceso a tablas de negocio queda encapsulado en estas rutinas; repositorios sólo invocan rutinas y mapean resultados.
+- Usar parámetros tipados; nunca concatenar valores para formar SQL.
+- Usar transacciones y bloqueos apropiados para operaciones multi-entidad/concurrentes.
+- Definir resultados y errores consistentes; no devolver tokens ni secretos.
+- Aplicar autorización de tenant/Business y RBAC dentro de cada operación de lectura/escritura sensible, además del middleware de aplicación.
+- El usuario runtime tendrá privilegios mínimos. Se evitará conceder DML directo general sobre tablas; se otorgará sólo el acceso requerido a funciones y objetos.
+- Los scripts de esquema y rutinas deben ser idempotentes cuando sea viable, versionados y aplicables de forma repetible.
+- Las operaciones de inicialización, migración y provisioning pueden ejecutar DDL/GRANT desde Infrastructure/bootstrap; no son consultas de negocio y no deben exponerse a la API runtime.
+- No crear funciones monolíticas: mantener acciones claras y límites por entidad.
 
-- Cada SP valida las acciones y parámetros requeridos.
-- Utilizar parámetros tipados; nunca concatenar valores para formar SQL.
-- La lógica de acceso y modificación de datos reside en los SP.
-- Manejar transacciones dentro del SP cuando una operación abarque varias tablas.
-- Manejar errores con `TRY/CATCH` y `THROW`.
-- Definir contratos de resultados consistentes.
-- Considerar concurrencia, índices, auditoría y baja lógica según la entidad.
-- El usuario SQL de la aplicación tendrá permisos mínimos: ejecutar los SP autorizados y no acceso general innecesario a tablas.
-- Los scripts de tablas y SP se versionarán en el repositorio.
-- No crear SP gigantes difíciles de mantener; mantener acciones claras y bien delimitadas dentro del SP de la entidad.
-
-La validación de entrada también debe existir en la aplicación. Las reglas de integridad y consistencia de datos deben protegerse en la base de datos.
+La validación de entrada también debe existir en la aplicación. Las restricciones, claves, índices e invariantes de integridad deben protegerse en la base de datos.
 
 ## 3.3 Proveedores y canales
 
@@ -166,8 +160,8 @@ No comparar métricas cuando sus definiciones, períodos o unidades no sean equi
 | Frontend | React JS + Vite |
 | Backend | Node.js |
 | API | REST |
-| Base relacional | Microsoft SQL Server |
-| Acceso a SQL Server | Driver `mssql` + Stored Procedures |
+| Base relacional | PostgreSQL 17 |
+| Acceso a PostgreSQL | Driver `pg` + funciones/procedimientos PL/pgSQL por entidad |
 | Cache/colas ligeras | Redis |
 | Almacenamiento de objetos | MinIO compatible con S3 |
 | Proxy web | Nginx |
@@ -183,7 +177,7 @@ La arquitectura de IA debe permitir incorporar otros proveedores en el futuro si
 
 # 5. Docker First: requisito obligatorio
 
-Todo el proyecto debe poder ejecutarse mediante Docker Compose. No depender de instalaciones manuales de Node.js, SQL Server, Redis, MinIO o Nginx en el host.
+Todo el proyecto debe poder ejecutarse mediante Docker Compose. No depender de instalaciones manuales de Node.js, PostgreSQL, Redis, MinIO o Nginx en el host.
 
 Cada servicio ejecutable tendrá su Dockerfile cuando corresponda. Todos los servicios necesarios estarán declarados en Compose.
 
@@ -191,7 +185,7 @@ Cada servicio ejecutable tendrá su Dockerfile cuando corresponda. Todos los ser
 
 - `frontend`: aplicación React; en producción se servirá mediante Nginx.
 - `backend`: API Node.js.
-- `sqlserver`: Microsoft SQL Server con volumen persistente.
+- `postgres`: PostgreSQL 17 con volumen persistente.
 - `redis`: cache/colas y persistencia configurada según el uso.
 - `minio`: almacenamiento de objetos con volumen persistente.
 - `nginx`: punto de entrada y enrutamiento, evitando duplicar innecesariamente el proxy.
@@ -215,26 +209,26 @@ docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
 
 Producción debe usar imágenes/builds adecuados, puertos expuestos mínimos, políticas de reinicio, health checks, redes internas, secretos/variables protegidas y configuración HTTPS.
 
-No publicar SQL Server, Redis ni MinIO directamente a Internet. La exposición administrativa debe ser restringida.
+No publicar PostgreSQL, Redis ni MinIO directamente a Internet. La exposición administrativa debe ser restringida.
 
 ## 5.3 Persistencia y operación
 
-- Volumen persistente para archivos de datos de SQL Server.
+- Volumen persistente para los datos de PostgreSQL.
 - Volumen persistente para MinIO.
 - Persistencia Redis configurada de acuerdo con los datos que se decida conservar.
 - Volumen para sesiones de WhatsApp cuando se implemente el gateway.
 - Health checks reales y dependencias de arranque razonables.
 - Política de reinicio.
 - Logs a stdout/stderr para que Docker los gestione.
-- Procedimientos documentados de backup y restauración de SQL Server y MinIO.
+- Procedimientos documentados de backup y restauración de PostgreSQL y MinIO.
 - No depender de que un contenedor mantenga datos importantes en su filesystem efímero.
 - `docker compose down` no debe eliminar datos persistentes; nunca usar `down -v` como procedimiento normal.
 
-## 5.4 SQL Server en Docker
+## 5.4 PostgreSQL en Docker
 
-Usar una imagen oficial compatible con el entorno del servidor de destino y aceptar la licencia mediante la variable correspondiente. La contraseña de administrador debe venir de un secreto o variable protegida. No utilizar la cuenta `sa` desde la aplicación en producción: crear un login de aplicación con privilegios mínimos.
+Usar una imagen oficial de PostgreSQL 17 fijada a una versión/tag controlado y volumen persistente. El rol administrativo se reserva para inicialización y mantenimiento. La API se conecta mediante un rol runtime restringido, distinto del rol de bootstrap. Las contraseñas se suministran mediante secretos/variables protegidas; no se versionan. La red de datos será interna y el puerto 5432 no se publicará a Internet.
 
-Documentar arquitectura de CPU, memoria mínima, licencia/edición y compatibilidad del host antes de desplegar. No asumir que una imagen SQL Server Linux soporta cualquier arquitectura de CPU. En particular, verificar la compatibilidad en Mac con Apple Silicon (M3); si se requiere `linux/amd64` mediante emulación, documentar sus limitaciones y no presentarlo como soporte ARM64 nativo.
+El despliegue debe verificar backups lógicos/físicos, restauración en una instancia limpia, extensiones requeridas (por ejemplo `pgcrypto`), límites de conexiones y parámetros de memoria para el tamaño real del host.
 
 # 6. Frontend: dirección visual
 
@@ -350,16 +344,16 @@ Objetivo: dejar el esqueleto técnico del proyecto ejecutable y verificable medi
 - Revisar este plan y confirmar el alcance de FASE 0.
 - Crear estructura del repositorio.
 - Configurar Docker Compose de desarrollo y producción.
-- Contenedores de frontend, backend, SQL Server, Redis y MinIO.
+- Contenedores de frontend, backend, PostgreSQL, Redis y MinIO.
 - Configurar Nginx/proxy según la arquitectura elegida.
 - Configurar persistencia, health checks y redes.
 - Backend mínimo con `GET /health` y `GET /health/ready`.
-- Probar conectividad real desde backend hacia SQL Server, Redis y MinIO.
-- Preparar scripts versionados y mecanismo de inicialización de SQL Server sin implementar aún el modelo de negocio.
+- Probar conectividad real desde backend hacia PostgreSQL, Redis y MinIO.
+- Preparar scripts versionados y mecanismo de inicialización de PostgreSQL sin implementar aún el modelo de negocio.
 - Crear `.env.example`, `.gitignore`, README y documentación de arquitectura, base de datos y despliegue.
-- Documentar compatibilidad de SQL Server con el equipo de desarrollo y con el entorno de producción.
+- Documentar sizing, backups, restauración, roles y configuración de PostgreSQL para desarrollo y producción.
 - No implementar login, JWT, Google OAuth, usuarios, roles, dashboard funcional, Meta, TikTok, IA ni WhatsApp.
-- No crear todavía tablas de negocio ni Stored Procedures de entidades de negocio.
+- No crear todavía tablas de negocio ni funciones PL/pgSQL de entidades de negocio.
 
 ## FASE 1 — Frontend y experiencia visual multicanal
 
@@ -382,13 +376,13 @@ Objetivo: dejar el esqueleto técnico del proyecto ejecutable y verificable medi
 - Hash seguro de contraseñas.
 - Roles, permisos y asignación de canales.
 - Protección de rutas y endpoints.
-- Stored Procedures por entidad.
+- Funciones PL/pgSQL por entidad con parámetro `p_accion`.
 - Auditoría de accesos y eventos de autenticación.
 
 ## FASE 3 — Modelo de negocio y dashboard backend
 
-- Modelo SQL Server para providers, connections, channels, métricas y permisos.
-- SP por entidad con `@accion`.
+- Modelo PostgreSQL para providers, connections, channels, métricas y permisos.
+- Funciones PL/pgSQL por entidad con `p_accion`.
 - Repositorios y casos de uso.
 - Dashboard conectado al backend.
 - Normalización y disponibilidad de métricas.
@@ -457,7 +451,7 @@ Objetivo: dejar el esqueleto técnico del proyecto ejecutable y verificable medi
 - Rate limiting y auditoría.
 - Pruebas de carga razonables.
 - Backups y restauración.
-- Revisión de permisos de SQL Server.
+- Revisión de roles, grants y permisos mínimos de PostgreSQL.
 
 ## FASE 12 — Producción
 
@@ -469,6 +463,17 @@ Objetivo: dejar el esqueleto técnico del proyecto ejecutable y verificable medi
 - Procedimiento de actualización y rollback.
 - Backup externo y recuperación.
 
+## FASE 13 — Social Intelligence
+
+- Registro masivo de URLs de Facebook, Instagram y TikTok por negocio.
+- Clasificación de páginas como cliente o competidor.
+- Validación de URLs, normalización y detección de duplicados.
+- Captura inicial (baseline) y snapshots históricos según capacidades oficiales de cada plataforma.
+- Seguimiento periódico configurable por página con workers desacoplados.
+- Métricas con procedencia, permisos, disponibilidad y fecha de observación.
+- Comparativas de clientes/competidores y dashboard de evolución.
+
+
 # 10. Convenciones y calidad
 
 - JavaScript consistente; utilizar TypeScript solo si se acuerda explícitamente antes de incorporarlo.
@@ -478,7 +483,7 @@ Objetivo: dejar el esqueleto técnico del proyecto ejecutable y verificable medi
 - No colocar secretos en frontend.
 - Los datos mock deben estar separados de los componentes.
 - Los componentes no deben conocer detalles de proveedores externos.
-- Los repositorios son la única capa que ejecuta Stored Procedures.
+- Los repositorios son la única capa que invoca funciones/procedimientos de negocio PostgreSQL.
 - Documentar contratos de SP y endpoints.
 - Cada cambio de esquema debe incluir scripts versionados y estrategia de despliegue.
 - No modificar ni eliminar funcionalidad estable sin justificación.
@@ -493,14 +498,14 @@ NODE_ENV=development
 APP_PORT=80
 API_PORT=3000
 
-SQLSERVER_HOST=sqlserver
-SQLSERVER_PORT=1433
-SQLSERVER_DATABASE=AI_MARKETING_MANAGER
-SQLSERVER_USER=app_user
-SQLSERVER_PASSWORD=
-SQLSERVER_ENCRYPT=true
-SQLSERVER_TRUST_SERVER_CERTIFICATE=true
-SQLSERVER_SA_PASSWORD=
+PGHOST=postgres
+PGPORT=5432
+PGDATABASE=ai_marketing_manager
+PGUSER=app_user
+PGPASSWORD=
+APP_DB_USER=ai_marketing_app
+APP_DB_PASSWORD=
+PG_POOL_MAX=4
 
 REDIS_URL=redis://redis:6379
 
@@ -540,7 +545,7 @@ No agregar secretos reales al repositorio. El `.env.example` debe contener valor
 3. Inspeccionar el código existente antes de modificarlo.
 4. No reescribir archivos o configuraciones sin necesidad.
 5. Respetar Clean Architecture.
-6. Respetar SQL Server y la regla de Stored Procedures.
+6. Respetar PostgreSQL y las funciones/procedimientos PL/pgSQL por entidad con `p_accion`; no ejecutar SQL de negocio fuera de los repositorios.
 7. Mantener Docker Compose como forma principal de ejecución.
 8. Verificar persistencia y health checks.
 9. Ejecutar build, lint y pruebas disponibles.

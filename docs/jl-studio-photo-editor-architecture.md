@@ -347,3 +347,23 @@ No se autoriza despliegue por el mero hecho de que el bundle compile. Se requier
 - Si el navegador no puede procesar la imagen por límites de memoria o del Canvas, se informa al usuario y se conserva el archivo original local sin alterarlo.
 - No se introduce un límite arbitrario de megapíxeles ni se reduce la resolución de salida.
 - **Validación pendiente:** pruebas unitarias, build, lint y pruebas manuales con imágenes grandes y rotaciones. Esta mejora no autoriza por sí sola el despliegue.
+
+## 14. Iteración 0.3 — revelado tonal y color RGB
+
+**Estado:** implementado en frontend sobre `dev`; pendiente ejecución de pruebas, revisión de rendimiento y validación manual antes de despliegue.
+
+Incluye:
+- Motor neutral de tablas LUT para niveles de entrada/salida y gamma.
+- Curvas independientes para RGB maestro, rojo, verde y azul, con cinco puntos de control editables por canal.
+- Histograma de luminancia calculado desde los píxeles de la imagen.
+- Procesamiento de píxeles en Canvas después de los ajustes globales existentes.
+- Integración de los parámetros de color en los snapshots del historial cuando se registra una operación.
+- Controles de revelado agrupados y colapsables para no saturar el espacio de trabajo.
+
+Decisiones y límites:
+- El original local permanece inmutable; la operación se aplica sobre el lienzo de salida.
+- La implementación procesa píxeles en el navegador mediante Canvas/ImageData; no sube la fotografía ni usa backend.
+- Las curvas usan interpolación lineal entre cinco puntos de control; no son todavía curvas Bézier de puntos libres.
+- El histograma actual muestra luminancia. Los datos RGB por canal se calculan en el motor, pero todavía no se exponen como superposición visual.
+- La iteración no incluye todavía exposición, temperatura, matiz, altas luces, sombras, blancos/negros independientes ni HSL.
+- Debe verificarse consumo de memoria y tiempo en fotografías de alta resolución. No autorizar producción hasta ejecutar unit tests, lint, build y pruebas manuales de edición/exportación.

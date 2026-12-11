@@ -4,6 +4,8 @@ import {
   Sparkles, Save, Search, X, Check, ZoomIn, ZoomOut, Maximize2,
 } from 'lucide-react';
 import { INITIAL_ADJUSTMENTS, appendEditHistory, applyEditOperation, getOutputDimensions, normalizeParameters, validateExportBlob, validateImageFile, validateDecodedImageDimensions } from './photoEditorModel.js';
+import { applyColorLookupTables, buildColorLookupTables, calculateRgbHistogram, DEFAULT_COLOR_SETTINGS, normalizeColorSettings } from './photoEditorColor.js';
+import PhotoEditorColorPanel from './PhotoEditorColorPanel.jsx';
 import './PhotoEditorPage.css';
 
 const PRESET_STORAGE_KEY = 'jl-photo-editor-presets-v1';
@@ -39,7 +41,9 @@ export default function PhotoEditorPage() {
   const [rotation, setRotation] = useState(0);
   const [flipX, setFlipX] = useState(false);
   const [adjustments, setAdjustments] = useState(INITIAL_ADJUSTMENTS);
-  const [history, setHistory] = useState([{ rotation: 0, flipX: false, adjustments: INITIAL_ADJUSTMENTS }]);
+  const [colorSettings, setColorSettings] = useState(DEFAULT_COLOR_SETTINGS);
+  const [histogram, setHistogram] = useState(null);
+  const [history, setHistory] = useState([{ rotation: 0, flipX: false, adjustments: INITIAL_ADJUSTMENTS, colorSettings: DEFAULT_COLOR_SETTINGS }]);
   const [historyIndex, setHistoryIndex] = useState(0);
   const [showOriginal, setShowOriginal] = useState(false);
   const [zoom, setZoom] = useState(1);
@@ -130,6 +134,11 @@ export default function PhotoEditorPage() {
       context.scale(flipX ? -1 : 1, 1);
       context.filter = `brightness(${adjustments.brightness}%) contrast(${adjustments.contrast}%) saturate(${adjustments.saturation}%)`;
       context.drawImage(image, -image.naturalWidth / 2, -image.naturalHeight / 2);
+      context.filter = 'none';
+      const pixels = context.getImageData(0, 0, canvas.width, canvas.height);
+      setHistogram(calculateRgbHistogram(pixels, Math.max(1, Math.floor((canvas.width * canvas.height) / 50000))));
+      applyColorLookupTables(pixels, buildColorLookupTables(colorSettings));
+      context.putImageData(pixels, 0, 0);
       setCanvasReady(true);
     } catch {
       setNotice('El navegador no pudo procesar esta imagen con la memoria o el lienzo disponibles. Prueba con una imagen más pequeña; el original no se ha modificado.');
@@ -142,7 +151,7 @@ export default function PhotoEditorPage() {
         }
       }
     }
-  }, [image, rotation, flipX, adjustments]);
+  }, [image, rotation, flipX, adjustments, colorSettings]);
 
   useEffect(() => { renderImage(); }, [renderImage]);
 
@@ -208,7 +217,9 @@ export default function PhotoEditorPage() {
     setRotation(0);
     setFlipX(false);
     setAdjustments(INITIAL_ADJUSTMENTS);
-    setHistory([{ rotation: 0, flipX: false, adjustments: INITIAL_ADJUSTMENTS }]);
+    setColorSettings(DEFAULT_COLOR_SETTINGS);
+    setHistogram(null);
+    setHistory([{ rotation: 0, flipX: false, adjustments: INITIAL_ADJUSTMENTS, colorSettings: DEFAULT_COLOR_SETTINGS }]);
     setHistoryIndex(0);
     setShowOriginal(false);
     setZoom(1);
@@ -217,10 +228,12 @@ export default function PhotoEditorPage() {
   };
 
   const commitEdit = (next, presetId = '') => {
-    setRotation(next.rotation);
-    setFlipX(next.flipX);
-    setAdjustments(next.adjustments);
-    const nextHistory = appendEditHistory(history, historyIndex, next);
+    const committed = { ...next, colorSettings: normalizeColorSettings(next.colorSettings || colorSettings) };
+    setRotation(committed.rotation);
+    setFlipX(committed.flipX);
+    setAdjustments(committed.adjustments);
+    setColorSettings(committed.colorSettings);
+    const nextHistory = appendEditHistory(history, historyIndex, committed);
     setHistory(nextHistory.history);
     setHistoryIndex(nextHistory.historyIndex);
     setSelectedPreset(presetId);
@@ -234,6 +247,7 @@ export default function PhotoEditorPage() {
     setRotation(previous.rotation);
     setFlipX(previous.flipX);
     setAdjustments(previous.adjustments);
+    setColorSettings(previous.colorSettings || DEFAULT_COLOR_SETTINGS);
     setSelectedPreset('');
     setNotice('Se deshizo la última edición.');
   };
@@ -246,6 +260,7 @@ export default function PhotoEditorPage() {
     setRotation(next.rotation);
     setFlipX(next.flipX);
     setAdjustments(next.adjustments);
+    setColorSettings(next.colorSettings || DEFAULT_COLOR_SETTINGS);
     setSelectedPreset('');
     setNotice('Se restauró la edición siguiente.');
   };
@@ -359,7 +374,7 @@ export default function PhotoEditorPage() {
   };
 
   const reset = () => {
-    commitEdit(applyEditOperation({ rotation, flipX, adjustments }, { type: 'reset' }));
+    commitEdit({ ...applyEditOperation({ rotation, flipX, adjustments }, { type: 'reset' }), colorSettings: DEFAULT_COLOR_SETTINGS });
     setNotice('Ajustes restablecidos.');
   };
 
@@ -417,6 +432,7 @@ export default function PhotoEditorPage() {
               onChange={(event) => updateAdjustment(key, event.target.value)}
             />
           </label>)}
+          <PhotoEditorColorPanel settings={colorSettings} histogram={histogram} disabled={!image} onChange={(nextSettings) => commitEdit({ rotation, flipX, adjustments, colorSettings: normalizeColorSettings(nextSettings) })} />
           <button className="jl-editor-reset" type="button" onClick={reset} disabled={!image}>Restablecer ajustes</button>
           <button className="jl-editor-save-preset" type="button" onClick={() => setShowSavePreset(true)} disabled={!image}><Save size={15} /> Guardar como preset</button>
         </div>
@@ -498,6 +514,6 @@ export default function PhotoEditorPage() {
         <div className="jl-preset-modal-actions"><button type="button" className="button-secondary" onClick={() => setShowSavePreset(false)}>Cancelar</button><button type="submit" className="button-primary"><Save size={15} /> Guardar preset</button></div>
       </form>
     </div>}
-    <footer className="jl-editor-footnote">POC 0.2 · Presets con parámetros neutrales v1 · Guardado local en navegador</footer>
+    <footer className="jl-editor-footnote">POC 0.3 · Niveles, curvas RGB e histograma · Guardado local en navegador</footer>
   </div>;
 }
