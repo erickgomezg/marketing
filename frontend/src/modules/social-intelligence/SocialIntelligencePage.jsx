@@ -20,6 +20,25 @@ const STATUS_LABELS = {
 };
 
 function businessIdOf(item) { return item.BusinessId || item.businessId; }
+function registrationErrorLabel(code) {
+  return ({
+    DATABASE_PERMISSION_DENIED: 'La base de datos rechazó el permiso de registro.',
+    DATABASE_SCHEMA_NOT_READY: 'La migración no está aplicada. Ejecuta database-init y reinicia backend.',
+    DATABASE_CONSTRAINT: 'La base de datos rechazó los datos. Revisa URL, plataforma y frecuencia.',
+    DATABASE_ERROR: 'Ocurrió un error al guardar en la base de datos.',
+    PAGE_URL_INVALID: 'La URL no corresponde a una página o perfil compatible.',
+    PLATFORM_NOT_SUPPORTED: 'La plataforma de esta URL no está soportada.',
+    URL_INVALID: 'La URL no es válida.',
+  })[code] || code || 'No se pudo registrar la página.';
+}
+async function readApiResponse(response, fallback) {
+  const raw = await response.text();
+  let payload;
+  try { payload = raw ? JSON.parse(raw) : {}; }
+  catch { throw new Error(`${fallback} (HTTP ${response.status}; respuesta no JSON)`); }
+  if (!response.ok) throw new Error(payload.error || `${fallback} (HTTP ${response.status})`);
+  return payload;
+}
 function platformName(page) {
   return page.platformName || ({ facebook: 'Facebook', instagram: 'Instagram', tiktok: 'TikTok' }[page.platform] || page.platform);
 }
@@ -47,9 +66,8 @@ export default function SocialIntelligencePage({ user }) {
     setLoadingPages(true);
     try {
       const response = await fetch(`/api/social-intelligence/pages?businessId=${encodeURIComponent(id)}`, { credentials: 'same-origin' });
-      const payload = await response.json();
-      if (!response.ok) throw new Error(payload.error || 'No fue posible cargar las páginas.');
-      setPages(payload);
+      const payload = await readApiResponse(response, 'No fue posible cargar las páginas.');
+      setPages(Array.isArray(payload) ? payload : []);
     } catch (error) {
       setNotice({ kind: 'error', text: error.message });
     } finally {
@@ -61,8 +79,8 @@ export default function SocialIntelligencePage({ user }) {
     let active = true;
     fetch('/api/access/businesses', { credentials: 'same-origin' })
       .then(async (response) => {
-        const payload = await response.json();
-        if (!response.ok) throw new Error(payload.error || 'No fue posible cargar los negocios.');
+        const payload = await readApiResponse(response, 'No fue posible cargar los negocios.');
+        if (!Array.isArray(payload)) throw new Error('La API de negocios devolvió un formato inesperado.');
         return payload;
       })
       .then((items) => {
@@ -98,14 +116,14 @@ export default function SocialIntelligencePage({ user }) {
           captureIntervalMinutes: Number(interval),
         }),
       });
-      const payload = await response.json();
-      if (!response.ok) throw new Error(payload.error || 'No fue posible registrar las páginas.');
+      const payload = await readApiResponse(response, 'No fue posible registrar la página.');
+      const resultItems = Array.isArray(payload.results) ? payload.results : [];
       setNotice({
         kind: payload.rejected ? 'warning' : 'success',
         text: `Procesadas: ${payload.total}. Registradas: ${payload.registered}. Duplicadas: ${payload.duplicates}. Rechazadas: ${payload.rejected}.`,
-        details: payload.results,
+        details: resultItems,
       });
-      setUrls('');
+      if (payload.registered > 0 || (payload.duplicates > 0 && payload.rejected === 0)) setUrls('');
       await loadPages(businessId);
     } catch (error) {
       setNotice({ kind: 'error', text: error.message });
@@ -166,7 +184,7 @@ export default function SocialIntelligencePage({ user }) {
       </form>
       {notice && <div className={`si-notice ${notice.kind === 'error' ? 'si-error' : ''}`} role="status">
         {notice.text}
-        {notice.details?.length > 0 && <ul>{notice.details.filter((item) => item.status === 'rejected').map((item, index) => <li key={index}>{item.input}: {item.code}</li>)}</ul>}
+        {notice.details?.length > 0 && <ul>{notice.details.filter((item) => item.status === 'rejected').map((item, index) => <li key={index}>{item.input}: {registrationErrorLabel(item.code)}</li>)}</ul>}
       </div>}
     </Card>}
 
