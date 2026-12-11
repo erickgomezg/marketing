@@ -153,7 +153,7 @@ export default function SocialIntelligencePage({ user }) {
 
     {isAdministrator && <Card className="si-form-card">
       <CardHeading title="Registrar páginas" subtitle="Registra una página a la vez. Puedes agregar páginas de Facebook, Instagram o TikTok." />
-      <form onSubmit={submit}>
+      <form noValidate onSubmit={submit}>
         <div className="si-form-grid">
           <label className="si-form-field">URL de la página
             <input type="url" value={urls} onChange={(event) => setUrls(event.target.value)} placeholder="https://www.facebook.com/miempresa" required maxLength={2048} />
@@ -174,7 +174,7 @@ export default function SocialIntelligencePage({ user }) {
             </label>
             <div className="si-form-footer">
               <span className="si-form-help">Las páginas se guardan inicialmente como pendientes de validación.</span>
-              <button className="si-primary-button" type="submit" disabled={submitting || !businessId}>
+              <button className="si-primary-button" type="submit" disabled={submitting}>
                 {submitting ? <LoaderCircle size={15} className="spin" /> : <Plus size={15} />}
                 {submitting ? 'Registrando…' : 'Registrar páginas'}
               </button>
