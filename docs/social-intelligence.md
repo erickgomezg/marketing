@@ -1,6 +1,6 @@
 # Social Intelligence — arquitectura y avance
 
-**Estado:** implementación inicial en `dev`.  
+**Estado:** primera captura automática de metadatos públicos implementada en `dev`; métricas de interacción pendientes.  
 **Motor:** PostgreSQL 17.  
 **Arquitectura:** Clean Architecture; persistencia mediante funciones PL/pgSQL invocadas exclusivamente por repositorios.
 
@@ -22,6 +22,9 @@ Administrar páginas de Facebook, Instagram y TikTok de clientes y competidores,
 - Estado inicial `PendingValidation`; no se muestran métricas inventadas.
 - Listado por negocio para Administrador y Viewer según permisos de negocio/plataforma.
 - Auditoría de alta de páginas.
+- Worker periódico integrado al backend (cada 5 minutos; procesa hasta 10 páginas por ciclo) para leer metadatos públicos Open Graph/HTML, con timeout, límite de respuesta, allowlist de dominios y sin seguir redirecciones externas.
+- Histórico `si_page_snapshot` y consulta autenticada `GET /api/social-intelligence/pages/{pageId}/snapshots` (últimos 100 registros).
+- Estados de captura: `available`, `access_required`, `unavailable` y `unsupported`; el estado de página se actualiza según el resultado.
 - Tabla `si_tracked_page` y función `usp_social_intelligence_page_manage`.
 - Privilegios DML directos revocados para el rol runtime sobre la tabla; la rutina usa `SECURITY DEFINER`, valida el usuario y exige rol Administrador para registrar.
 
@@ -120,15 +123,20 @@ No se mostrarán métricas como cero cuando el dato esté restringido: se regist
 - TikTok Research API eligibility: https://developers.tiktok.com/products/research-api/
 - TikTok Research API FAQ: https://developers.tiktok.com/docs/en/research-api-faq/
 
+## Alcance exacto de esta versión
+
+La captura automática actual sólo guarda metadatos públicos de perfil (título, descripción, imagen y URL canónica) cuando la página los entrega en HTML. **No captura todavía seguidores, publicaciones, likes ni comentarios**: esos campos quedan explícitamente como no expuestos y no se convierten en cero. Tampoco usa Playwright, sesiones, cookies, APIs oficiales ni servicios externos de scraping. Instagram y TikTok pueden responder con páginas de acceso requerido o contenido no disponible; esos casos quedan registrados con su causa.
+
 ## Próximas entregas
 
-1. Resolver y validar perfiles contra proveedores oficiales, empezando por Meta.
-2. Asociar páginas propias a conexiones Meta existentes sin duplicar OAuth; guardar referencias externas y capacidades.
-3. Implementar baseline de métricas y publicaciones permitidas, con snapshots históricos.
-4. Añadir comentarios/interacciones sólo cuando la API y permisos lo permitan.
-5. Crear scheduler/worker desacoplado, idempotente, con backoff, rate limiting y frecuencia configurable.
-6. Incorporar adaptador TikTok con OAuth y scopes aprobados.
-7. Construir dashboard de evolución y comparativas cliente/competidor.
+1. Adaptadores por plataforma capaces de extraer publicaciones y contadores visibles sin eludir controles, con fixtures y pruebas por variante de página.
+2. Baseline histórico de seguidores, publicaciones, likes y comentarios sólo cuando el origen los exponga de forma verificable.
+3. Dashboard de evolución y comparativas cliente/competidor.
+4. Worker desacoplado con cola y política de reintentos para escalar a varias réplicas.
+
+## Despliegue y validación
+
+La migración es aditiva: crea `si_page_snapshot` y `usp_social_intelligence_capture_manage`; no elimina ni modifica registros existentes. `database-init` aplica la función y los permisos al iniciar el stack.
 
 ## Validación pendiente de entorno
 
