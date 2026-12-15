@@ -6,25 +6,21 @@ export function createSocialIntelligenceRoutes({ authenticate, requireAdministra
   const router = Router();
   router.use(authenticate);
 
-  router.get('/commerces', async (request, response, next) => {
-    const businessId = request.query.businessId;
-    if (typeof businessId !== 'string' || !UUID_PATTERN.test(businessId)) {
-      return response.status(400).json({ error: 'Selecciona un espacio de trabajo válido.' });
-    }
+  router.get('/commerces', requireAdministrator, async (request, response, next) => {
     try {
       response.set('Cache-Control','no-store');
-      response.json(await service.listCommerces({ userId: request.auth.UserId, businessId }));
+      response.json(await service.listCommerces({ userId: request.auth.UserId }));
     } catch (error) { next(error); }
   });
 
   router.post('/commerces', requireAdministrator, async (request, response, next) => {
-    const { businessId, name, description = '' } = request.body || {};
-    if (!UUID_PATTERN.test(businessId || '') || typeof name !== 'string' || typeof description !== 'string') {
-      return response.status(400).json({ error: 'Revisa el espacio de trabajo y los datos del comercio.' });
+    const { name, description = '' } = request.body || {};
+    if (typeof name !== 'string' || typeof description !== 'string') {
+      return response.status(400).json({ error: 'Revisa los datos del comercio.' });
     }
     try {
       response.status(201).json(await service.createCommerce({
-        userId: request.auth.UserId, businessId, commerce: { name, description },
+        userId: request.auth.UserId, commerce: { name, description },
       }));
     } catch (error) { next(error); }
   });
@@ -44,7 +40,7 @@ export function createSocialIntelligenceRoutes({ authenticate, requireAdministra
     catch (error) { next(error); }
   });
 
-  router.get('/commerces/:commerceId/pages', async (request, response, next) => {
+  router.get('/commerces/:commerceId/pages', requireAdministrator, async (request, response, next) => {
     if (!UUID_PATTERN.test(request.params.commerceId || '')) return response.status(400).json({ error: 'Comercio inválido.' });
     try {
       response.set('Cache-Control','no-store');
