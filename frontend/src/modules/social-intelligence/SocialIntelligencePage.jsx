@@ -31,6 +31,8 @@ export default function SocialIntelligencePage({ user }) {
   const [selectedCommerceId, setSelectedCommerceId] = useState('');
   const [pages, setPages] = useState([]);
   const [selectedPageId, setSelectedPageId] = useState('');
+  const [inspection, setInspection] = useState(null);
+  const [inspectingPageId, setInspectingPageId] = useState('');
   const [commerceName, setCommerceName] = useState('');
   const [commerceDescription, setCommerceDescription] = useState('');
   const [pageName, setPageName] = useState('');
@@ -91,6 +93,19 @@ export default function SocialIntelligencePage({ user }) {
       setNotice({ type: 'success', text: 'Comercio creado correctamente.' });
     } catch (error) { setNotice({ type: 'error', text: error.message }); }
     finally { setSaving(false); }
+  };
+
+  const inspectPage = async (page) => {
+    setInspectingPageId(page.pageId);
+    setInspection(null);
+    setNotice(null);
+    try {
+      const result = await api(`/api/social-intelligence/commerces/${selectedCommerceId}/pages/${page.pageId}/inspect`, { method: 'POST' });
+      setInspection(result);
+      setSelectedPageId(page.pageId);
+      setNotice({ type: result.status === 'captured' ? 'success' : 'error', text: result.status === 'captured' ? 'HTML recibido por Crawlee. Revisa la extracción y los metadatos.' : `Crawlee no pudo obtener el HTML: ${result.reason || result.status}.` });
+    } catch (error) { setNotice({ type: 'error', text: error.message }); }
+    finally { setInspectingPageId(''); }
   };
 
   const registerPage = async (event) => {
@@ -184,15 +199,16 @@ export default function SocialIntelligencePage({ user }) {
         {loadingPages ? <div className="si-empty"><LoaderCircle size={20} className="spin" />Cargando URLs…</div>
           : pages.length === 0 ? <div className="si-empty"><Activity size={22} /><strong>Aún no hay URLs</strong>Agrega la primera fanpage de este comercio.</div>
             : <div className="si-table-wrap"><table className="si-table">
-              <thead><tr><th>NOMBRE</th><th>RED SOCIAL</th><th>URL REGISTRADA</th><th>ESTADO</th></tr></thead>
+              <thead><tr><th>NOMBRE</th><th>RED SOCIAL</th><th>URL REGISTRADA</th><th>ESTADO</th><th>INSPECCIÓN</th></tr></thead>
               <tbody>{pages.map((page) => { const Icon = PLATFORM_ICONS[page.platform] || Activity; return <tr key={page.pageId}>
                 <td><button type="button" className="si-page-select" aria-pressed={selectedPageId === page.pageId} onClick={() => setSelectedPageId(page.pageId)}><strong>{page.name}</strong><small>{selectedPageId === page.pageId ? "URL seleccionada · ver resumen" : "Ver resumen de esta URL"}</small></button></td><td><span className="si-platform-label"><Icon size={15} />{platformLabel(page.platform)}</span></td>
                 <td><span className="si-url-text">{page.url}</span></td>
-                <td><span className="si-status">Registrada · sin validar</span></td>
+                <td><span className="si-status">Registrada · sin validar</span></td><td><button type="button" className="si-secondary-button" disabled={Boolean(inspectingPageId)} onClick={() => inspectPage(page)}>{inspectingPageId === page.pageId ? 'Inspeccionando…' : 'Extraer HTML'}</button></td>
               </tr>; })}</tbody>
             </table></div>}
       </Card>
 
+      {inspection && <Card className="si-html-inspection"><CardHeading title="HTML recibido por Crawlee" subtitle={`Resultado de ${inspection.finalUrl || inspection.requestedUrl || 'la URL'} · HTTP ${inspection.httpStatus ?? '—'} · ${inspection.htmlBytes ?? 0} bytes${inspection.htmlTruncated ? ' · vista truncada a 50 KB' : ''}`} /><div className="si-html-meta"><strong>Metadatos detectados</strong><pre>{JSON.stringify(inspection.metadata || { reason: inspection.reason, status: inspection.status }, null, 2)}</pre></div>{inspection.htmlPreview && <div className="si-html-source"><strong>HTML original (vista previa)</strong><pre>{inspection.htmlPreview}</pre></div>}</Card>}
       <div className="si-demo-banner">MAQUETA · Datos ilustrativos, no consultados de la red social</div>
       <div className="si-metrics-grid">
         <Card><div className="si-demo-metric"><Users size={18} /><span>Seguidores</span><strong>{demoFollowers}</strong><small>{selectedPage ? 'Valor de demostración' : 'Registra una URL para ver la maqueta'}</small></div></Card>
