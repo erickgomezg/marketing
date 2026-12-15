@@ -98,7 +98,15 @@ export default function SocialIntelligencePage({ user }) {
 
   const createCommerce = async (event) => {
     event.preventDefault();
-    if (!businessId || !commerceName.trim()) return;
+    if (!commerceName.trim()) {
+      setNotice({ type: 'error', text: 'Escribe el nombre del comercio para continuar.' });
+      return;
+    }
+    if (!businessId) {
+      setNotice({ type: 'error', text: 'Selecciona un espacio de trabajo antes de crear el comercio.' });
+      return;
+    }
+    if (saving) return;
     setSaving(true); setNotice(null);
     try {
       const created = await api('/api/social-intelligence/commerces', {
@@ -162,7 +170,7 @@ export default function SocialIntelligencePage({ user }) {
           </label>
         </div>
         <div className="si-form-footer"><span className="si-form-help">Puedes agrupar varias redes sociales dentro del mismo comercio.</span>
-          <button className="si-primary-button" type="submit" disabled={saving || !businessId || !commerceName.trim()}>{saving ? <LoaderCircle size={15} className="spin" /> : <Plus size={15} />}{saving ? 'Guardando…' : 'Crear comercio'}</button>
+          <button className="si-primary-button" type="submit" aria-busy={saving}>{saving ? <LoaderCircle size={15} className="spin" /> : <Plus size={15} />}{saving ? 'Guardando…' : 'Crear comercio'}</button>
         </div>
       </form>
     </Card>}
