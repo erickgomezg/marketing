@@ -397,7 +397,7 @@ BEGIN
       VALUES(NULL,v_name,v_description,p_user_id)
       RETURNING commerce_id INTO v_result;
     EXCEPTION WHEN unique_violation THEN
-      RAISE EXCEPTION USING ERRCODE='22023',MESSAGE='A standalone commerce with this name already exists';
+      RAISE EXCEPTION USING ERRCODE='23505',MESSAGE='A standalone commerce with this name already exists';
     END;
     INSERT INTO public.audit_log(actor_user_id,action,details)
     VALUES(p_user_id,'social_intelligence.commerce_created',
