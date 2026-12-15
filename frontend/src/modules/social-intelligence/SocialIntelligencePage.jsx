@@ -128,7 +128,7 @@ export default function SocialIntelligencePage({ user }) {
               <td><div className="si-page-name"><strong>{commerce.name}</strong><span>{commerce.description || 'Sin descripción'}</span></div></td>
               <td>{commerce.pageCount ?? 0}</td>
               <td><span className={`si-status ${commerce.status === 'Active' ? 'si-status-active' : 'si-status-paused'}`}>{commerce.status === 'Active' ? 'Activo' : 'Inactivo'}</span></td>
-              {isAdministrator && <td>{commerce.status === 'Active' && <button className="si-secondary-button" type="button" onClick={() => deactivateCommerce(commerce)}>Desactivar</button>}</td>}
+              {isAdministrator && <td>{commerce.status === 'Active' && <button className="button-secondary button-small" type="button" onClick={() => deactivateCommerce(commerce)}>Desactivar</button>}</td>}
             </tr>)}</tbody>
           </table></div>}
     </Card>
