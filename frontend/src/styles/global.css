@@ -1205,3 +1205,47 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .social-intelligence-page .si-page-select[aria-pressed="true"] small {
   color:#1769cf;
 }
+
+
+/* Crawlee inspection panel — safe, readable source preview */
+.social-intelligence-page .si-secondary-button {
+  min-height:36px;
+  padding:7px 12px;
+  border:1px solid #d8dee8;
+  border-radius:9px;
+  background:#fff;
+  color:#344054;
+  font-size:12px;
+  font-weight:600;
+  cursor:pointer;
+}
+.social-intelligence-page .si-secondary-button:disabled {
+  opacity:.55;
+  cursor:wait;
+}
+.social-intelligence-page .si-html-inspection { gap:20px; }
+.social-intelligence-page .si-html-meta,
+.social-intelligence-page .si-html-source {
+  display:grid;
+  gap:10px;
+  min-width:0;
+}
+.social-intelligence-page .si-html-meta pre,
+.social-intelligence-page .si-html-source pre {
+  max-height:420px;
+  overflow:auto;
+  margin:0;
+  padding:16px;
+  border:1px solid #e5e7eb;
+  border-radius:12px;
+  background:#f8fafc;
+  color:#273449;
+  font:12px/1.6 ui-monospace,SFMono-Regular,Menlo,monospace;
+  white-space:pre-wrap;
+  overflow-wrap:anywhere;
+}
+.social-intelligence-page .si-html-source pre {
+  max-height:560px;
+  white-space:pre;
+  overflow-wrap:normal;
+}
