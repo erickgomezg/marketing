@@ -77,17 +77,17 @@ export class SocialIntelligencePageService {
     this.repository = repository;
   }
 
-  listCommerces({ userId, businessId }) {
-    return this.repository.listCommerces({ userId, businessId });
+  listCommerces({ userId }) {
+    return this.repository.listCommerces({ userId });
   }
 
-  createCommerce({ userId, businessId, commerce }) {
+  createCommerce({ userId, commerce }) {
     const name = typeof commerce?.name === 'string' ? commerce.name.trim() : '';
     const description = typeof commerce?.description === 'string' ? commerce.description.trim() : '';
     if (!name || name.length > 160 || description.length > 500) {
       throw Object.assign(new Error('COMMERCE_INVALID'), { code: '22023' });
     }
-    return this.repository.createCommerce({ userId, businessId, commerce: { name, description } });
+    return this.repository.createCommerce({ userId, commerce: { name, description } });
   }
 
   updateCommerce({ userId, commerceId, commerce }) {
