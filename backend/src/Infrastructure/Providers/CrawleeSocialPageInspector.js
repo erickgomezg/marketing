@@ -54,6 +54,14 @@ export class CrawleeSocialPageInspector {
       requestHandlerTimeoutSecs:25,
       navigationTimeoutSecs:20,
       respectRobotsTxtFile:true,
+      onSkippedRequest({ request, reason }) {
+        result = {
+          status: 'skipped',
+          requestedUrl: request.url,
+          reason: reason === 'robotsTxt' ? 'ROBOTS_TXT_DISALLOWS_OR_UNAVAILABLE' : 'CRAWLEE_SKIPPED_REQUEST',
+          skipReason: reason,
+        };
+      },
       async requestHandler({request,response,body,contentType,$}) {
         const finalUrl=new URL(response.url || request.url);
         if (finalUrl.protocol!=='https:' || !ALLOWED_HOSTS.has(finalUrl.hostname.toLowerCase())) {
