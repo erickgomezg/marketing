@@ -19,7 +19,7 @@ export function detectLoginRequired({ url, title = '', html = '' }) {
 
   if (LOGIN_PATHS.some((pattern) => pattern.test(parsed.pathname))) return true;
 
-  const sample = \`${title}\n${String(html).slice(0, 100_000)}\`;
+  const sample = String(title) + '\n' + String(html).slice(0, 100_000);
   if (LOGIN_TEXT.some((pattern) => pattern.test(sample))) return true;
 
   // A password field inside a login form is a strong access-wall signal.
