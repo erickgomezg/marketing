@@ -1058,3 +1058,116 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
  .social-intelligence-page .si-primary-button { width:100%; }
  .social-intelligence-page .card-body { padding:18px; }
 }
+
+
+/* Social Intelligence — spacing and alignment refinement */
+.social-intelligence-page {
+  box-sizing:border-box;
+  width:100%;
+  min-width:0;
+}
+.social-intelligence-page *,
+.social-intelligence-page *::before,
+.social-intelligence-page *::after { box-sizing:border-box; }
+.social-intelligence-page .card {
+  min-width:0;
+  width:100%;
+  padding:26px;
+  margin:0 0 22px;
+  overflow:visible;
+}
+.social-intelligence-page .card-heading {
+  align-items:flex-start;
+  gap:16px;
+  margin:0 0 24px;
+  padding:0;
+}
+.social-intelligence-page .card-heading > div:first-child {
+  min-width:0;
+  display:grid;
+  gap:8px;
+}
+.social-intelligence-page .card-heading h2,
+.social-intelligence-page .card-heading h3 {
+  margin:0;
+  line-height:1.35;
+  font-size:16px;
+  letter-spacing:-.25px;
+}
+.social-intelligence-page .card-heading p {
+  margin:0;
+  line-height:1.6;
+  font-size:13px;
+}
+.social-intelligence-page .si-form-card form {
+  display:grid;
+  gap:22px;
+  min-width:0;
+}
+.social-intelligence-page .si-form-grid {
+  gap:22px 24px;
+}
+.social-intelligence-page .si-form-field {
+  min-width:0;
+  gap:10px;
+  line-height:1.45;
+  font-size:14px;
+}
+.social-intelligence-page .si-form-field input,
+.social-intelligence-page .si-form-field select {
+  min-width:0;
+  min-height:52px;
+  padding:0 16px;
+  font-size:15px;
+}
+.social-intelligence-page .si-form-footer {
+  margin-top:0;
+  padding-top:22px;
+  gap:18px;
+}
+.social-intelligence-page .si-form-help {
+  line-height:1.65;
+  font-size:13px;
+}
+.social-intelligence-page .si-primary-button {
+  min-height:46px;
+  padding:0 22px;
+  font-size:13px;
+}
+.social-intelligence-page .si-commerce-list { gap:14px; }
+.social-intelligence-page .si-commerce-choice { padding:18px; }
+.social-intelligence-page .si-empty {
+  min-height:190px;
+  padding:30px 20px;
+  gap:12px;
+  line-height:1.6;
+}
+.social-intelligence-page .si-empty strong {
+  margin:0;
+  line-height:1.4;
+}
+.social-intelligence-page .si-table th { padding:16px; }
+.social-intelligence-page .si-table td { padding:18px 16px; line-height:1.5; }
+.social-intelligence-page .si-notice {
+  margin:20px 0 24px;
+  padding:17px 20px;
+  line-height:1.6;
+}
+.social-intelligence-page .si-security-note {
+  margin-top:24px;
+  padding:20px 22px;
+  line-height:1.7;
+}
+.social-intelligence-page .si-security-note strong { margin-bottom:7px; }
+.social-intelligence-page .si-demo-banner { margin:28px 0 16px; padding:13px 16px; }
+.social-intelligence-page .si-metrics-grid { gap:20px; margin-bottom:20px; }
+.social-intelligence-page .si-demo-post { padding:22px 0; }
+.social-intelligence-page .si-demo-post p { line-height:1.7; }
+@media(max-width:767px) {
+  .social-intelligence-page { padding:20px 14px 38px; }
+  .social-intelligence-page .card { padding:20px; margin-bottom:18px; }
+  .social-intelligence-page .card-heading { margin-bottom:20px; }
+  .social-intelligence-page .si-form-grid { grid-template-columns:minmax(0,1fr); gap:18px; }
+  .social-intelligence-page .si-form-footer { align-items:stretch; flex-direction:column; }
+  .social-intelligence-page .si-primary-button { width:100%; }
+}
