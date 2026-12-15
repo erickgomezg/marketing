@@ -1,211 +1,137 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Activity, ExternalLink, LoaderCircle, Plus, RefreshCw, ShieldCheck } from 'lucide-react';
+import { useCallback, useEffect, useState } from 'react';
+import { Building2, LoaderCircle, Plus, RefreshCw, Store } from 'lucide-react';
 import { Card, CardHeading, PageTitle } from '../../components/common/UI.jsx';
 
-const INTERVALS = [
-  { value: 60, label: 'Cada hora' },
-  { value: 360, label: 'Cada 6 horas' },
-  { value: 720, label: 'Cada 12 horas' },
-  { value: 1440, label: 'Diaria' },
-  { value: 2880, label: 'Cada 2 días' },
-  { value: 10080, label: 'Semanal' },
-];
-
-const STATUS_LABELS = {
-  PendingValidation: 'Pendiente de validación',
-  Active: 'Activa',
-  Paused: 'Pausada',
-  Unavailable: 'No disponible',
-  AccessRequired: 'Requiere acceso',
-};
-
-function businessIdOf(item) { return item.BusinessId || item.businessId; }
-function registrationErrorLabel(code) {
-  return ({
-    DATABASE_PERMISSION_DENIED: 'La base de datos rechazó el permiso de registro.',
-    DATABASE_SCHEMA_NOT_READY: 'La migración no está aplicada. Ejecuta database-init y reinicia backend.',
-    DATABASE_CONSTRAINT: 'La base de datos rechazó los datos. Revisa URL, plataforma y frecuencia.',
-    DATABASE_ERROR: 'Ocurrió un error al guardar en la base de datos.',
-    PAGE_URL_INVALID: 'La URL no corresponde a una página o perfil compatible.',
-    PLATFORM_NOT_SUPPORTED: 'La plataforma de esta URL no está soportada.',
-    URL_INVALID: 'La URL no es válida.',
-  })[code] || code || 'No se pudo registrar la página.';
-}
-async function readApiResponse(response, fallback) {
+async function api(url, options = {}) {
+  const response = await fetch(url, { credentials: 'same-origin', ...options });
   const raw = await response.text();
   let payload;
   try { payload = raw ? JSON.parse(raw) : {}; }
-  catch { throw new Error(`${fallback} (HTTP ${response.status}; respuesta no JSON)`); }
-  if (!response.ok) throw new Error(payload.error || `${fallback} (HTTP ${response.status})`);
+  catch { throw new Error(`Respuesta inesperada del servidor (HTTP ${response.status}).`); }
+  if (!response.ok) throw new Error(payload.error || `No se pudo completar la operación (HTTP ${response.status}).`);
   return payload;
 }
-function platformName(page) {
-  return page.platformName || ({ facebook: 'Facebook', instagram: 'Instagram', tiktok: 'TikTok' }[page.platform] || page.platform);
-}
+const idOf = (item) => item.BusinessId || item.businessId;
+const nameOf = (item) => item.Name || item.name;
 
 export default function SocialIntelligencePage({ user }) {
   const isAdministrator = user?.role === 'Administrador';
   const [businesses, setBusinesses] = useState([]);
   const [businessId, setBusinessId] = useState('');
-  const [pages, setPages] = useState([]);
-  const [urls, setUrls] = useState('');
-  const [pageType, setPageType] = useState('client');
-  const [interval, setInterval] = useState(1440);
-  const [loadingBusinesses, setLoadingBusinesses] = useState(true);
-  const [loadingPages, setLoadingPages] = useState(false);
-  const [submitting, setSubmitting] = useState(false);
+  const [commerces, setCommerces] = useState([]);
+  const [name, setName] = useState('');
+  const [description, setDescription] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState(null);
 
-  const selectedBusiness = useMemo(
-    () => businesses.find((item) => businessIdOf(item) === businessId),
-    [businesses, businessId],
-  );
-
-  const loadPages = useCallback(async (id) => {
-    if (!id) { setPages([]); return; }
-    setLoadingPages(true);
-    try {
-      const response = await fetch(`/api/social-intelligence/pages?businessId=${encodeURIComponent(id)}`, { credentials: 'same-origin' });
-      const payload = await readApiResponse(response, 'No fue posible cargar las páginas.');
-      setPages(Array.isArray(payload) ? payload : []);
-    } catch (error) {
-      setNotice({ kind: 'error', text: error.message });
-    } finally {
-      setLoadingPages(false);
-    }
+  const loadCommerces = useCallback(async (selectedId) => {
+    if (!selectedId) { setCommerces([]); return; }
+    const list = await api(`/api/social-intelligence/commerces?businessId=${encodeURIComponent(selectedId)}`);
+    setCommerces(Array.isArray(list) ? list : []);
   }, []);
 
   useEffect(() => {
     let active = true;
-    fetch('/api/access/businesses', { credentials: 'same-origin' })
-      .then(async (response) => {
-        const payload = await readApiResponse(response, 'No fue posible cargar los negocios.');
-        if (!Array.isArray(payload)) throw new Error('La API de negocios devolvió un formato inesperado.');
-        return payload;
-      })
-      .then((items) => {
-        if (!active) return;
-        setBusinesses(items);
-        if (items.length) setBusinessId(businessIdOf(items[0]));
-      })
-      .catch((error) => { if (active) setNotice({ kind: 'error', text: error.message }); })
-      .finally(() => { if (active) setLoadingBusinesses(false); });
+    api('/api/access/businesses').then(async (items) => {
+      if (!Array.isArray(items)) throw new Error('La API no devolvió una lista válida de espacios de trabajo.');
+      if (!active) return;
+      setBusinesses(items);
+      if (items.length) {
+        const selectedId = idOf(items[0]);
+        setBusinessId(selectedId);
+        const list = await api(`/api/social-intelligence/commerces?businessId=${encodeURIComponent(selectedId)}`);
+        if (active) setCommerces(Array.isArray(list) ? list : []);
+      }
+    }).catch((error) => { if (active) setNotice({ type: 'error', text: error.message }); })
+      .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
   }, []);
 
-  useEffect(() => { loadPages(businessId); }, [businessId, loadPages]);
+  useEffect(() => {
+    if (!businessId) return;
+    let active = true;
+    setLoading(true);
+    loadCommerces(businessId).catch((error) => { if (active) setNotice({ type: 'error', text: error.message }); })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, [businessId, loadCommerces]);
 
-  const submit = async (event) => {
+  const createCommerce = async (event) => {
     event.preventDefault();
-    const inputUrls = [urls.trim()].filter(Boolean);
-    if (!businessId || !inputUrls.length) {
-      setNotice({ kind: 'error', text: 'Selecciona un negocio e ingresa la URL de una página.' });
+    if (!businessId || !name.trim()) {
+      setNotice({ type: 'error', text: 'Selecciona un espacio de trabajo e ingresa el nombre del comercio.' });
       return;
     }
-    setSubmitting(true);
-    setNotice(null);
+    setSaving(true); setNotice(null);
     try {
-      const response = await fetch('/api/social-intelligence/pages/bulk', {
-        method: 'POST',
-        credentials: 'same-origin',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          businessId,
-          urls: inputUrls,
-          pageType,
-          captureIntervalMinutes: Number(interval),
-        }),
+      await api('/api/social-intelligence/commerces', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ businessId, name: name.trim(), description: description.trim() }),
       });
-      const payload = await readApiResponse(response, 'No fue posible registrar la página.');
-      const resultItems = Array.isArray(payload.results) ? payload.results : [];
-      setNotice({
-        kind: payload.rejected ? 'warning' : 'success',
-        text: `Procesadas: ${payload.total}. Registradas: ${payload.registered}. Duplicadas: ${payload.duplicates}. Rechazadas: ${payload.rejected}.`,
-        details: resultItems,
-      });
-      if (payload.registered > 0 || (payload.duplicates > 0 && payload.rejected === 0)) setUrls('');
-      await loadPages(businessId);
-    } catch (error) {
-      setNotice({ kind: 'error', text: error.message });
-    } finally {
-      setSubmitting(false);
-    }
+      setName(''); setDescription('');
+      await loadCommerces(businessId);
+      setNotice({ type: 'success', text: 'Comercio creado correctamente. En la siguiente fase agregaremos sus URLs de Facebook, Instagram y TikTok.' });
+    } catch (error) { setNotice({ type: 'error', text: error.message }); }
+    finally { setSaving(false); }
+  };
+
+  const deactivateCommerce = async (commerce) => {
+    if (!window.confirm(`¿Desactivar "${commerce.name}"? Sus datos se conservarán.`)) return;
+    try {
+      await api(`/api/social-intelligence/commerces/${commerce.commerceId}/deactivate`, { method: 'POST' });
+      await loadCommerces(businessId);
+      setNotice({ type: 'success', text: 'Comercio desactivado. Sus datos se conservaron.' });
+    } catch (error) { setNotice({ type: 'error', text: error.message }); }
   };
 
   return <div className="page social-intelligence-page">
-    <PageTitle
-      eyebrow="Análisis competitivo"
-      title="Social Intelligence"
-      description="Centraliza páginas de clientes y competidores para preparar su validación y seguimiento histórico."
-      action={<button className="icon-button" type="button" onClick={() => loadPages(businessId)} disabled={loadingPages} aria-label="Actualizar páginas"><RefreshCw size={17} /></button>}
-    />
-
+    <PageTitle eyebrow="Organización de perfiles sociales" title="Social Intelligence"
+      description="Crea comercios para agrupar las páginas y perfiles de Facebook, Instagram y TikTok de cada marca."
+      action={<button className="icon-button" type="button" onClick={() => loadCommerces(businessId).catch((error) => setNotice({ type: 'error', text: error.message }))} disabled={loading} aria-label="Actualizar comercios"><RefreshCw size={17} /></button>} />
     <div className="si-toolbar">
-      <label className="si-business-field">Negocio
-        <select value={businessId} onChange={(event) => setBusinessId(event.target.value)} disabled={loadingBusinesses || !businesses.length}>
-          {loadingBusinesses && <option value="">Cargando negocios…</option>}
-          {!loadingBusinesses && !businesses.length && <option value="">No hay negocios autorizados</option>}
-          {businesses.map((item) => <option key={businessIdOf(item)} value={businessIdOf(item)}>{item.Name || item.name}</option>)}
+      <label className="si-business-field">Espacio de trabajo
+        <select value={businessId} onChange={(event) => setBusinessId(event.target.value)} disabled={!businesses.length}>
+          {!businesses.length && <option value="">No hay espacios autorizados</option>}
+          {businesses.map((item) => <option key={idOf(item)} value={idOf(item)}>{nameOf(item)}</option>)}
         </select>
       </label>
-      <span className="si-form-help">{selectedBusiness ? `Páginas asociadas a ${selectedBusiness.Name || selectedBusiness.name}` : 'Selecciona un negocio para consultar sus páginas.'}</span>
+      <span className="si-form-help">Los comercios se organizan dentro del espacio de trabajo seleccionado.</span>
     </div>
-
     {isAdministrator && <Card className="si-form-card">
-      <CardHeading title="Registrar páginas" subtitle="Registra una página a la vez. Puedes agregar páginas de Facebook, Instagram o TikTok." />
-      <form noValidate onSubmit={submit}>
+      <CardHeading title="Crear comercio" subtitle="Un comercio funciona como un grupo al que después agregaremos múltiples URLs de redes sociales." />
+      <form onSubmit={createCommerce}>
         <div className="si-form-grid">
-          <label className="si-form-field">URL de la página
-            <input type="url" value={urls} onChange={(event) => setUrls(event.target.value)} placeholder="https://www.facebook.com/miempresa" required maxLength={2048} />
-            <span className="si-form-help">Agrega una sola página por registro. Los enlaces de publicaciones o videos no se registran como páginas.</span>
+          <label className="si-form-field">Nombre del comercio
+            <input value={name} onChange={(event) => setName(event.target.value)} placeholder="Ej. Restaurante La Terraza" maxLength={160} required />
           </label>
-          <div className="si-form-options">
-            <label className="si-form-field">Tipo de página
-              <select value={pageType} onChange={(event) => setPageType(event.target.value)}>
-                <option value="client">Cliente</option>
-                <option value="competitor">Competidor</option>
-              </select>
-            </label>
-            <label className="si-form-field">Frecuencia deseada
-              <select value={interval} onChange={(event) => setInterval(Number(event.target.value))}>
-                {INTERVALS.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
-              </select>
-              <span className="si-form-help">La frecuencia se guarda como configuración. La captura automática se habilitará al completar la validación y el proveedor de cada plataforma.</span>
-            </label>
-            <div className="si-form-footer">
-              <span className="si-form-help">Las páginas se guardan inicialmente como pendientes de validación.</span>
-              <button className="si-primary-button" type="submit" disabled={submitting}>
-                {submitting ? <LoaderCircle size={15} className="spin" /> : <Plus size={15} />}
-                {submitting ? 'Registrando…' : 'Registrar páginas'}
-              </button>
-            </div>
-          </div>
+          <label className="si-form-field">Descripción (opcional)
+            <input value={description} onChange={(event) => setDescription(event.target.value)} placeholder="Descripción del comercio" maxLength={500} />
+          </label>
+        </div>
+        <div className="si-form-footer">
+          <span className="si-form-help">Después registraremos varias fanpages por comercio, cada una con su plataforma.</span>
+          <button className="si-primary-button" type="submit" disabled={saving || !businessId || !name.trim()}>
+            {saving ? <LoaderCircle size={15} className="spin" /> : <Plus size={15} />}{saving ? 'Creando…' : 'Crear comercio'}
+          </button>
         </div>
       </form>
-      {notice && <div className={`si-notice ${notice.kind === 'error' ? 'si-error' : ''}`} role="status">
-        {notice.text}
-        {notice.details?.length > 0 && <ul>{notice.details.filter((item) => item.status === 'rejected').map((item, index) => <li key={index}>{item.input}: {registrationErrorLabel(item.code)}</li>)}</ul>}
-      </div>}
     </Card>}
-
-    {!isAdministrator && notice && <div className="si-notice si-error" role="alert">{notice.text}</div>}
-
+    {notice && <div className={`si-notice ${notice.type === 'error' ? 'si-error' : ''}`} role="status">{notice.text}</div>}
     <Card>
-      <CardHeading title="Páginas registradas" subtitle="El estado refleja lo que el sistema ha verificado; no se inventan métricas ni conexiones." action={<span className="si-form-help">{pages.length} páginas</span>} />
-      {loadingPages ? <div className="si-empty"><LoaderCircle size={20} className="spin" />Cargando páginas…</div>
-        : pages.length === 0 ? <div className="si-empty"><Activity size={22} /><strong>Aún no hay páginas registradas</strong>Registra las URLs de tus clientes y competidores para iniciar el seguimiento.</div>
+      <CardHeading title="Comercios registrados" subtitle="Cada comercio será un contenedor independiente de fanpages." action={<span className="si-form-help">{commerces.length} comercios</span>} />
+      {loading ? <div className="si-empty"><LoaderCircle size={20} className="spin" />Cargando comercios…</div>
+        : commerces.length === 0 ? <div className="si-empty"><Store size={22} /><strong>Aún no hay comercios</strong>Crea el primer comercio para comenzar a organizar sus redes sociales.</div>
           : <div className="si-table-wrap"><table className="si-table">
-            <thead><tr><th>PÁGINA</th><th>PLATAFORMA</th><th>TIPO</th><th>ESTADO</th><th>FRECUENCIA</th></tr></thead>
-            <tbody>{pages.map((page) => <tr key={page.pageId}>
-              <td><div className="si-page-name"><strong>{page.displayName || page.handle}</strong><a href={page.canonicalUrl} target="_blank" rel="noreferrer">{page.canonicalUrl} <ExternalLink size={10} /></a></div></td>
-              <td>{platformName(page)}</td>
-              <td>{page.pageType === 'competitor' ? 'Competidor' : 'Cliente'}</td>
-              <td><span className={`si-status ${page.status === 'Active' ? 'si-status-active' : page.status === 'Paused' ? 'si-status-paused' : ''}`}>{STATUS_LABELS[page.status] || page.status}</span></td>
-              <td>{INTERVALS.find((item) => item.value === page.captureIntervalMinutes)?.label || `${page.captureIntervalMinutes} min`}</td>
+            <thead><tr><th>COMERCIO</th><th>FANPAGES</th><th>ESTADO</th>{isAdministrator && <th>ACCIÓN</th>}</tr></thead>
+            <tbody>{commerces.map((commerce) => <tr key={commerce.commerceId}>
+              <td><div className="si-page-name"><strong>{commerce.name}</strong><span>{commerce.description || 'Sin descripción'}</span></div></td>
+              <td>{commerce.pageCount ?? 0}</td>
+              <td><span className={`si-status ${commerce.status === 'Active' ? 'si-status-active' : 'si-status-paused'}`}>{commerce.status === 'Active' ? 'Activo' : 'Inactivo'}</span></td>
+              {isAdministrator && <td>{commerce.status === 'Active' && <button className="si-secondary-button" type="button" onClick={() => deactivateCommerce(commerce)}>Desactivar</button>}</td>}
             </tr>)}</tbody>
           </table></div>}
     </Card>
-
-    <div className="si-security-note"><ShieldCheck size={17} /><div><strong>Acceso y datos verificados</strong>El registro de una URL no concede acceso a información privada. Los datos de publicaciones, seguidores, comentarios e interacciones se incorporarán únicamente cuando el proveedor oficial y los permisos de la plataforma lo permitan.</div></div>
+    <div className="si-security-note"><Building2 size={17} /><div><strong>Modelo de organización</strong>Un comercio puede tener muchas fanpages. Cada URL tendrá una única plataforma asociada: Facebook, Instagram o TikTok. No se mezclará con las cuentas de acceso del sistema.</div></div>
   </div>;
 }
