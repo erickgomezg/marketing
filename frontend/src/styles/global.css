@@ -956,3 +956,5 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .si-demo-post p { margin:8px 0; color:#626873; font-size:11px; line-height:1.5; }
 .si-demo-post-stats { display:flex; gap:16px; color:#9298a3; font-size:9px; }
 @media(max-width:640px) { .si-metrics-grid { grid-template-columns:1fr; } .si-demo-post-top { align-items:flex-start; flex-direction:column; gap:4px; } }
+
+.si-url-text { display:inline-block; max-width:420px; overflow-wrap:anywhere; color:#68717f; font-size:10px; }
