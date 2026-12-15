@@ -312,3 +312,107 @@ BEGIN
 END;
 $$;
 REVOKE ALL ON FUNCTION public.usp_social_intelligence_capture_manage(varchar,uuid,uuid,jsonb) FROM PUBLIC;
+
+
+-- Social Intelligence commerce groups. Each commerce owns many tracked social URLs.
+CREATE TABLE IF NOT EXISTS public.si_commerce (
+  commerce_id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  business_id uuid NOT NULL REFERENCES public.business(business_id),
+  name varchar(160) NOT NULL,
+  description varchar(500),
+  status varchar(20) NOT NULL DEFAULT 'Active' CHECK (status IN ('Active','Inactive')),
+  created_by_user_id uuid NOT NULL REFERENCES public.app_user(user_id),
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE UNIQUE INDEX IF NOT EXISTS ux_si_commerce_business_name_active
+  ON public.si_commerce(business_id, lower(name)) WHERE status='Active';
+CREATE INDEX IF NOT EXISTS ix_si_commerce_business_status
+  ON public.si_commerce(business_id,status,created_at DESC);
+REVOKE ALL ON public.si_commerce FROM PUBLIC;
+
+CREATE OR REPLACE FUNCTION public.usp_social_intelligence_commerce_manage(
+  p_accion varchar(20), p_user_id uuid, p_commerce_id uuid, p_business_id uuid, p_payload jsonb
+) RETURNS SETOF jsonb
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp
+AS $$
+DECLARE v_role varchar(20); v_name varchar(160); v_description varchar(500); v_result uuid;
+BEGIN
+  SELECT role INTO v_role FROM public.app_user
+  WHERE user_id=p_user_id AND is_active=true;
+  IF v_role IS NULL THEN RAISE EXCEPTION USING ERRCODE='42501',MESSAGE='Active user required'; END IF;
+
+  IF p_accion='list' THEN
+    IF p_business_id IS NULL OR NOT EXISTS (
+      SELECT 1 FROM public.business b WHERE b.business_id=p_business_id AND b.status='Active'
+      AND (v_role='Administrador' OR EXISTS (
+        SELECT 1 FROM public.user_business_platform_permission x
+        WHERE x.user_id=p_user_id AND x.business_id=b.business_id AND x.is_active=true
+      ))
+    ) THEN RAISE EXCEPTION USING ERRCODE='42501',MESSAGE='Business access denied'; END IF;
+    RETURN QUERY SELECT jsonb_build_object(
+      'commerceId',c.commerce_id,'businessId',c.business_id,'name',c.name,
+      'description',c.description,'status',c.status,'createdAt',c.created_at,'updatedAt',c.updated_at,
+      'pageCount',(SELECT count(*) FROM public.si_commerce_page p WHERE p.commerce_id=c.commerce_id)
+    ) FROM public.si_commerce c
+    WHERE c.business_id=p_business_id
+    ORDER BY c.status DESC,c.name;
+    RETURN;
+  END IF;
+
+  IF v_role <> 'Administrador' THEN
+    RAISE EXCEPTION USING ERRCODE='42501',MESSAGE='Administrator role required';
+  END IF;
+
+  IF p_accion='create' THEN
+    v_name:=nullif(btrim(p_payload->>'name'),'');
+    v_description:=nullif(btrim(p_payload->>'description'),'');
+    IF p_business_id IS NULL OR v_name IS NULL OR length(v_name)>160 OR length(v_description)>500 THEN
+      RAISE EXCEPTION USING ERRCODE='22023',MESSAGE='Invalid commerce data';
+    END IF;
+    IF NOT EXISTS(SELECT 1 FROM public.business WHERE business_id=p_business_id AND status='Active') THEN
+      RAISE EXCEPTION USING ERRCODE='22023',MESSAGE='Active business required';
+    END IF;
+    INSERT INTO public.si_commerce(business_id,name,description,created_by_user_id)
+    VALUES(p_business_id,v_name,v_description,p_user_id)
+    RETURNING commerce_id INTO v_result;
+    INSERT INTO public.audit_log(actor_user_id,action,details)
+    VALUES(p_user_id,'social_intelligence.commerce_created',
+      jsonb_build_object('commerceId',v_result,'businessId',p_business_id,'name',v_name)::text);
+    RETURN QUERY SELECT jsonb_build_object('commerceId',commerce_id,'businessId',business_id,
+      'name',name,'description',description,'status',status,'createdAt',created_at,'pageCount',0)
+      FROM public.si_commerce WHERE commerce_id=v_result;
+    RETURN;
+  END IF;
+
+  IF p_accion='update' THEN
+    v_name:=nullif(btrim(p_payload->>'name'),'');
+    v_description:=nullif(btrim(p_payload->>'description'),'');
+    IF v_name IS NULL OR length(v_name)>160 OR length(v_description)>500 THEN
+      RAISE EXCEPTION USING ERRCODE='22023',MESSAGE='Invalid commerce data';
+    END IF;
+    UPDATE public.si_commerce SET name=v_name,description=v_description,updated_at=now()
+    WHERE commerce_id=p_commerce_id RETURNING commerce_id INTO v_result;
+    IF v_result IS NULL THEN RAISE EXCEPTION USING ERRCODE='P0002',MESSAGE='Commerce not found'; END IF;
+    INSERT INTO public.audit_log(actor_user_id,action,details)
+    VALUES(p_user_id,'social_intelligence.commerce_updated',jsonb_build_object('commerceId',v_result)::text);
+    RETURN QUERY SELECT jsonb_build_object('commerceId',commerce_id,'businessId',business_id,
+      'name',name,'description',description,'status',status,'createdAt',created_at,'updatedAt',updated_at,
+      'pageCount',(SELECT count(*) FROM public.si_commerce_page p WHERE p.commerce_id=si_commerce.commerce_id))
+      FROM public.si_commerce WHERE commerce_id=v_result;
+    RETURN;
+  END IF;
+
+  IF p_accion='deactivate' THEN
+    UPDATE public.si_commerce SET status='Inactive',updated_at=now()
+    WHERE commerce_id=p_commerce_id RETURNING commerce_id INTO v_result;
+    IF v_result IS NULL THEN RAISE EXCEPTION USING ERRCODE='P0002',MESSAGE='Commerce not found'; END IF;
+    INSERT INTO public.audit_log(actor_user_id,action,details)
+    VALUES(p_user_id,'social_intelligence.commerce_deactivated',jsonb_build_object('commerceId',v_result)::text);
+    RETURN NEXT jsonb_build_object('commerceId',v_result,'status','Inactive');
+    RETURN;
+  END IF;
+  RAISE EXCEPTION USING ERRCODE='22023',MESSAGE='Unsupported commerce action';
+END;
+$$;
+REVOKE ALL ON FUNCTION public.usp_social_intelligence_commerce_manage(varchar,uuid,uuid,uuid,jsonb) FROM PUBLIC;
