@@ -30,6 +30,7 @@ export default function SocialIntelligencePage({ user }) {
   const [commerces, setCommerces] = useState([]);
   const [selectedCommerceId, setSelectedCommerceId] = useState('');
   const [pages, setPages] = useState([]);
+  const [selectedPageId, setSelectedPageId] = useState('');
   const [commerceName, setCommerceName] = useState('');
   const [commerceDescription, setCommerceDescription] = useState('');
   const [pageName, setPageName] = useState('');
@@ -55,7 +56,9 @@ export default function SocialIntelligencePage({ user }) {
     setLoadingPages(true);
     try {
       const list = await api(`/api/social-intelligence/commerces/${commerceId}/pages`);
-      setPages(Array.isArray(list) ? list : []);
+      const items = Array.isArray(list) ? list : [];
+      setPages(items);
+      setSelectedPageId((current) => items.some((item) => item.pageId === current) ? current : (items[0]?.pageId || ''));
     } catch (error) { setNotice({ type: 'error', text: error.message }); }
     finally { setLoadingPages(false); }
   }, []);
@@ -109,7 +112,14 @@ export default function SocialIntelligencePage({ user }) {
     finally { setSaving(false); }
   };
 
-  const selectedPage = pages[0] || null;
+  const selectedPage = pages.find((page) => page.pageId === selectedPageId) || null;
+  const demoSeed = selectedPage ? Array.from(String(selectedPage.pageId || selectedPage.name)).reduce((sum, char) => (sum * 31 + char.charCodeAt(0)) % 100000, 7) : 0;
+  const demoFollowers = selectedPage ? (8420 + (demoSeed % 92000)).toLocaleString('en-US') : '—';
+  const demoPosts = selectedPage ? DEMO_POSTS.map((post, index) => ({
+    ...post,
+    likes: (320 + ((demoSeed + index * 613) % 4200)).toLocaleString('en-US'),
+    comments: (18 + ((demoSeed + index * 47) % 380)).toLocaleString('en-US'),
+  })) : [];
   const platformLabel = (value) => PLATFORMS.find((item) => item.value === value)?.label || value;
 
   if (!isAdministrator) return <div className="page"><h1>Acceso restringido</h1><p>Social Intelligence está disponible únicamente para Administradores.</p></div>;
@@ -169,13 +179,13 @@ export default function SocialIntelligencePage({ user }) {
       </Card>}
 
       <Card>
-        <CardHeading title={`Fanpages de ${selectedCommerce.name}`} subtitle="URLs asociadas a este comercio." action={<span className="si-form-help">{pages.length} páginas</span>} />
+        <CardHeading title={`Fanpages de ${selectedCommerce.name}`} subtitle="Selecciona una URL para consultar su resumen y publicaciones de ejemplo." action={<span className="si-form-help">{pages.length} páginas</span>} />
         {loadingPages ? <div className="si-empty"><LoaderCircle size={20} className="spin" />Cargando URLs…</div>
           : pages.length === 0 ? <div className="si-empty"><Activity size={22} /><strong>Aún no hay URLs</strong>Agrega la primera fanpage de este comercio.</div>
             : <div className="si-table-wrap"><table className="si-table">
               <thead><tr><th>NOMBRE</th><th>RED SOCIAL</th><th>URL REGISTRADA</th><th>ESTADO</th></tr></thead>
               <tbody>{pages.map((page) => { const Icon = PLATFORM_ICONS[page.platform] || Activity; return <tr key={page.pageId}>
-                <td><strong>{page.name}</strong></td><td><span className="si-platform-label"><Icon size={15} />{platformLabel(page.platform)}</span></td>
+                <td><button type="button" className="si-page-select" aria-pressed={selectedPageId === page.pageId} onClick={() => setSelectedPageId(page.pageId)}><strong>{page.name}</strong><small>{selectedPageId === page.pageId ? "URL seleccionada · ver resumen" : "Ver resumen de esta URL"}</small></button></td><td><span className="si-platform-label"><Icon size={15} />{platformLabel(page.platform)}</span></td>
                 <td><span className="si-url-text">{page.url}</span></td>
                 <td><span className="si-status">Registrada · sin validar</span></td>
               </tr>; })}</tbody>
@@ -184,12 +194,12 @@ export default function SocialIntelligencePage({ user }) {
 
       <div className="si-demo-banner">MAQUETA · Datos ilustrativos, no consultados de la red social</div>
       <div className="si-metrics-grid">
-        <Card><div className="si-demo-metric"><Users size={18} /><span>Seguidores</span><strong>{selectedPage ? '12,480' : '—'}</strong><small>{selectedPage ? 'Valor de demostración' : 'Registra una URL para ver la maqueta'}</small></div></Card>
+        <Card><div className="si-demo-metric"><Users size={18} /><span>Seguidores</span><strong>{demoFollowers}</strong><small>{selectedPage ? 'Valor de demostración' : 'Registra una URL para ver la maqueta'}</small></div></Card>
         <Card><div className="si-demo-metric"><Activity size={18} /><span>Últimas publicaciones</span><strong>{selectedPage ? '5' : '—'}</strong><small>Vista previa ilustrativa</small></div></Card>
       </div>
       <Card>
-        <CardHeading title="Últimas 5 publicaciones" subtitle={selectedPage ? `Vista de ejemplo para ${selectedPage.name}` : 'Registra una URL para activar esta vista de ejemplo.'} />
-        {selectedPage ? <div className="si-demo-posts">{DEMO_POSTS.map((post, index) => <article className="si-demo-post" key={index}>
+        <CardHeading title="Últimas 5 publicaciones" subtitle={selectedPage ? `Resumen ilustrativo exclusivo de: ${selectedPage.name} · ${platformLabel(selectedPage.platform)}` : 'Selecciona una URL para consultar su vista de ejemplo.'} />
+        {selectedPage ? <div className="si-demo-posts">{demoPosts.map((post, index) => <article className="si-demo-post" key={index}>
           <div className="si-demo-post-top"><span>Publicación de ejemplo {index + 1}</span><small>{post.date}</small></div>
           <p>{post.text}</p><div className="si-demo-post-stats"><span>♥ {post.likes} me gusta</span><span>◯ {post.comments} comentarios</span></div>
         </article>)}</div> : <div className="si-empty">Sin publicaciones para mostrar.</div>}
