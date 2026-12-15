@@ -8,7 +8,7 @@
 
 Administrar páginas de Facebook, Instagram y TikTok de clientes y competidores, vinculadas a un negocio de AI Marketing Manager. El registro de URLs es independiente de la conexión OAuth: una URL pública no demuestra propiedad, autorización ni acceso a insights.
 
-## Implementado en la primera entrega
+## Nueva estructura: comercios y fanpages\n\n- `si_commerce`: grupos de páginas por comercio, vinculados al espacio de trabajo (`business`) de AI Marketing Manager. Incluye nombre, descripción, estado, auditoría y timestamps.\n- `si_commerce_page`: relación preparada para registrar múltiples URLs por comercio. Cada URL tiene una sola `social_platform_id` (Facebook, Instagram o TikTok), URL original/canónica, handle y estado.\n- Relación: `si_commerce 1:N si_commerce_page`; una fila de fanpage representa una URL y una plataforma.\n- Función `usp_social_intelligence_commerce_manage(p_accion, ...)`: `list`, `create`, `update`, `deactivate`. El alta exige Administrador; el listado respeta acceso al espacio de trabajo.\n- API: `GET/POST /api/social-intelligence/commerces`, `PATCH /api/social-intelligence/commerces/:commerceId`, `POST /api/social-intelligence/commerces/:commerceId/deactivate`.\n- Interfaz `/social-intelligence`: crear y listar comercios, mostrar número de fanpages y desactivar sin borrar.\n\n## Implementado en la primera entrega
 
 - Nueva sección `/social-intelligence` en la navegación.
 - Administrador: registro masivo de hasta 100 URLs por solicitud, una por línea.
@@ -136,7 +136,7 @@ La captura automática actual sólo guarda metadatos públicos de perfil (títul
 
 ## Despliegue y validación
 
-La migración es aditiva: crea `si_page_snapshot` y `usp_social_intelligence_capture_manage`; no elimina ni modifica registros existentes. `database-init` aplica la función y los permisos al iniciar el stack.
+La migración es aditiva: crea `si_commerce`, `si_commerce_page`, `usp_social_intelligence_commerce_manage`, `si_page_snapshot` y `usp_social_intelligence_capture_manage`; no elimina ni modifica registros existentes. `database-init` aplica la estructura, las funciones y los permisos al iniciar el stack.
 
 ## Validación pendiente de entorno
 
