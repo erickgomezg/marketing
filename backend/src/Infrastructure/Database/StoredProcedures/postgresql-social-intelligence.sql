@@ -318,7 +318,7 @@ REVOKE ALL ON FUNCTION public.usp_social_intelligence_capture_manage(varchar,uui
 -- Social Intelligence commerce groups. Each commerce owns many tracked social URLs.
 CREATE TABLE IF NOT EXISTS public.si_commerce (
   commerce_id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  business_id uuid NOT NULL REFERENCES public.business(business_id),
+  business_id uuid REFERENCES public.business(business_id),
   name varchar(160) NOT NULL,
   description varchar(500),
   status varchar(20) NOT NULL DEFAULT 'Active' CHECK (status IN ('Active','Inactive')),
@@ -326,8 +326,10 @@ CREATE TABLE IF NOT EXISTS public.si_commerce (
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now()
 );
-CREATE UNIQUE INDEX IF NOT EXISTS ux_si_commerce_business_name_active
-  ON public.si_commerce(business_id, lower(name)) WHERE status='Active';
+-- Existing commerce rows retain their business_id; new Social Intelligence commerce is standalone.
+ALTER TABLE public.si_commerce ALTER COLUMN business_id DROP NOT NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS ux_si_commerce_name_active
+  ON public.si_commerce(lower(name)) WHERE status='Active';
 CREATE INDEX IF NOT EXISTS ix_si_commerce_business_status
   ON public.si_commerce(business_id,status,created_at DESC);
 REVOKE ALL ON public.si_commerce FROM PUBLIC;
@@ -367,20 +369,16 @@ BEGIN
   IF v_role IS NULL THEN RAISE EXCEPTION USING ERRCODE='42501',MESSAGE='Active user required'; END IF;
 
   IF p_accion='list' THEN
-    IF p_business_id IS NULL OR NOT EXISTS (
-      SELECT 1 FROM public.business b WHERE b.business_id=p_business_id AND b.status='Active'
-      AND (v_role='Administrador' OR EXISTS (
-        SELECT 1 FROM public.user_business_platform_permission x
-        WHERE x.user_id=p_user_id AND x.business_id=b.business_id AND x.is_active=true
-      ))
-    ) THEN RAISE EXCEPTION USING ERRCODE='42501',MESSAGE='Business access denied'; END IF;
+    IF v_role <> 'Administrador' THEN
+      RAISE EXCEPTION USING ERRCODE='42501',MESSAGE='Administrator role required';
+    END IF;
     RETURN QUERY SELECT jsonb_build_object(
       'commerceId',c.commerce_id,'businessId',c.business_id,'name',c.name,
       'description',c.description,'status',c.status,'createdAt',c.created_at,'updatedAt',c.updated_at,
       'pageCount',(SELECT count(*) FROM public.si_commerce_page p WHERE p.commerce_id=c.commerce_id)
     ) FROM public.si_commerce c
-    WHERE c.business_id=p_business_id
-    ORDER BY c.status DESC,c.name;
+    WHERE c.status='Active'
+    ORDER BY c.name;
     RETURN;
   END IF;
 
@@ -391,22 +389,19 @@ BEGIN
   IF p_accion='create' THEN
     v_name:=nullif(btrim(p_payload->>'name'),'');
     v_description:=nullif(btrim(p_payload->>'description'),'');
-    IF p_business_id IS NULL OR v_name IS NULL OR length(v_name)>160 OR length(v_description)>500 THEN
+    IF v_name IS NULL OR length(v_name)>160 OR length(v_description)>500 THEN
       RAISE EXCEPTION USING ERRCODE='22023',MESSAGE='Invalid commerce data';
-    END IF;
-    IF NOT EXISTS(SELECT 1 FROM public.business WHERE business_id=p_business_id AND status='Active') THEN
-      RAISE EXCEPTION USING ERRCODE='22023',MESSAGE='Active business required';
     END IF;
     BEGIN
       INSERT INTO public.si_commerce(business_id,name,description,created_by_user_id)
-      VALUES(p_business_id,v_name,v_description,p_user_id)
+      VALUES(NULL,v_name,v_description,p_user_id)
       RETURNING commerce_id INTO v_result;
     EXCEPTION WHEN unique_violation THEN
       RAISE EXCEPTION USING ERRCODE='22023',MESSAGE='A commerce with this name already exists in this workspace';
     END;
     INSERT INTO public.audit_log(actor_user_id,action,details)
     VALUES(p_user_id,'social_intelligence.commerce_created',
-      jsonb_build_object('commerceId',v_result,'businessId',p_business_id,'name',v_name)::text);
+      jsonb_build_object('commerceId',v_result,'name',v_name)::text);
     RETURN QUERY SELECT jsonb_build_object('commerceId',commerce_id,'businessId',business_id,
       'name',name,'description',description,'status',status,'createdAt',created_at,'pageCount',0)
       FROM public.si_commerce WHERE commerce_id=v_result;
