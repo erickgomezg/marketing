@@ -6,7 +6,7 @@
 
 ## Objetivo funcional
 
-Administrar páginas de Facebook, Instagram y TikTok de clientes y competidores, vinculadas a un negocio de AI Marketing Manager. El registro de URLs es independiente de la conexión OAuth: una URL pública no demuestra propiedad, autorización ni acceso a insights.
+Administrar comercios y sus páginas de Facebook, Instagram y TikTok como un módulo independiente de los espacios de trabajo de AI Marketing Manager. El acceso es exclusivo para Administradores; los usuarios Viewer no pueden acceder a la interfaz ni a los endpoints del módulo. El registro de URLs es independiente de la conexión OAuth: una URL pública no demuestra propiedad, autorización ni acceso a insights.
 
 ## Nueva estructura: comercios y fanpages\n\n- `si_commerce`: grupos de páginas por comercio, vinculados al espacio de trabajo (`business`) de AI Marketing Manager. Incluye nombre, descripción, estado, auditoría y timestamps.\n- `si_commerce_page`: relación preparada para registrar múltiples URLs por comercio. Cada URL tiene una sola `social_platform_id` (Facebook, Instagram o TikTok), URL original/canónica, handle y estado.\n- Relación: `si_commerce 1:N si_commerce_page`; una fila de fanpage representa una URL y una plataforma.\n- Función `usp_social_intelligence_commerce_manage(p_accion, ...)`: `list`, `create`, `update`, `deactivate`. El alta exige Administrador; el listado respeta acceso al espacio de trabajo.\n- API: `GET/POST /api/social-intelligence/commerces`, `PATCH /api/social-intelligence/commerces/:commerceId`, `POST /api/social-intelligence/commerces/:commerceId/deactivate`.\n- Interfaz `/social-intelligence`: crear y listar comercios, mostrar número de fanpages y desactivar sin borrar.\n\n
 ## Registro manual de fanpages y panel de maqueta
@@ -19,7 +19,7 @@ Administrar páginas de Facebook, Instagram y TikTok de clientes y competidores,
 - La vista muestra el listado de URLs y una maqueta de seguidores y últimas cinco publicaciones.
 - Los contadores y publicaciones del panel están marcados como **datos ilustrativos**. No son métricas reales ni se guardan como observaciones.
 
-## Funcionalidad anterior conservada en base de datos\n\nEl registro anterior `si_tracked_page` y su función permanecen en el esquema para no borrar información ni romper dependencias. La interfaz actual deja de utilizarlos como flujo principal y comienza con comercios.\n\n## Implementado anteriormente
+## Funcionalidad anterior conservada en base de datos\n\nEl registro anterior `si_tracked_page` y su función permanecen en el esquema para no borrar información ni romper dependencias. La interfaz actual deja de utilizarlos como flujo principal y comienza con comercios. Los comercios antiguos conservan su `business_id`; los nuevos son independientes.\n\n## Implementado anteriormente
 
 - Nueva sección `/social-intelligence` en la navegación.
 - Administrador: registro masivo de hasta 100 URLs por solicitud, una por línea.
@@ -147,7 +147,7 @@ La captura automática actual sólo guarda metadatos públicos de perfil (títul
 
 ## Despliegue y validación
 
-La migración es aditiva: crea `si_commerce`, `si_commerce_page`, `usp_social_intelligence_commerce_manage`, `si_page_snapshot` y `usp_social_intelligence_capture_manage`; no elimina ni modifica registros existentes. La interfaz utiliza el CRUD de comercios y el registro manual de URLs en `si_commerce_page`. El panel de métricas sigue siendo una maqueta; no hay captura real de seguidores ni publicaciones. `database-init` aplica la estructura, las funciones y los permisos al iniciar el stack.
+La migración conserva las filas existentes: permite `business_id` nulo en `si_commerce` para los nuevos registros, sin borrar los comercios vinculados previamente. El CRUD independiente utiliza `usp_social_intelligence_commerce_manage` y las fanpages `usp_social_intelligence_commerce_page_manage`. La interfaz utiliza el CRUD de comercios y el registro manual de URLs en `si_commerce_page`. El panel de métricas sigue siendo una maqueta; no hay captura real de seguidores ni publicaciones. `database-init` aplica la estructura, las funciones y los permisos al iniciar el stack.
 
 ## Validación pendiente de entorno
 
