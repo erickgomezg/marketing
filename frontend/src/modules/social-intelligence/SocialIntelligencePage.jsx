@@ -101,11 +101,12 @@ export default function SocialIntelligencePage({ user }) {
     }
     setSaving(true); setNotice(null);
     try {
-      await api(`/api/social-intelligence/commerces/${selectedCommerceId}/pages`, {
+      const createdPage = await api(`/api/social-intelligence/commerces/${selectedCommerceId}/pages`, {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ name: pageName.trim(), url: pageUrl.trim(), platform }),
       });
       setPageName(''); setPageUrl('');
+      if (createdPage?.pageId) setSelectedPageId(createdPage.pageId);
       await loadPages(selectedCommerceId);
       setNotice({ type: 'success', text: 'URL registrada. No se ha validado ni consultado la red social.' });
     } catch (error) { setNotice({ type: 'error', text: error.message }); }
