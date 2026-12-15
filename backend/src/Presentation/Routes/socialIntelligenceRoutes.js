@@ -40,6 +40,20 @@ export function createSocialIntelligenceRoutes({ authenticate, requireAdministra
     catch (error) { next(error); }
   });
 
+  router.post('/commerces/:commerceId/pages/:pageId/inspect', requireAdministrator, async (request, response, next) => {
+    if (!UUID_PATTERN.test(request.params.commerceId || '') || !UUID_PATTERN.test(request.params.pageId || '')) {
+      return response.status(400).json({ error: 'Comercio o URL social inválidos.' });
+    }
+    try {
+      response.set('Cache-Control', 'no-store');
+      response.json(await service.inspectCommercePage({
+        userId: request.auth.UserId,
+        commerceId: request.params.commerceId,
+        pageId: request.params.pageId,
+      }));
+    } catch (error) { next(error); }
+  });
+
   router.get('/commerces/:commerceId/pages', requireAdministrator, async (request, response, next) => {
     if (!UUID_PATTERN.test(request.params.commerceId || '')) return response.status(400).json({ error: 'Comercio inválido.' });
     try {
