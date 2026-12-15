@@ -329,7 +329,7 @@ CREATE TABLE IF NOT EXISTS public.si_commerce (
 -- Existing commerce rows retain their business_id; new Social Intelligence commerce is standalone.
 ALTER TABLE public.si_commerce ALTER COLUMN business_id DROP NOT NULL;
 CREATE UNIQUE INDEX IF NOT EXISTS ux_si_commerce_name_active
-  ON public.si_commerce(lower(name)) WHERE status='Active';
+  ON public.si_commerce(lower(name)) WHERE status='Active' AND business_id IS NULL;
 CREATE INDEX IF NOT EXISTS ix_si_commerce_business_status
   ON public.si_commerce(business_id,status,created_at DESC);
 REVOKE ALL ON public.si_commerce FROM PUBLIC;
