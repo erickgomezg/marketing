@@ -29,6 +29,20 @@ export class PostgresSocialIntelligenceRepository {
     return result.recordset[0] || null;
   }
 
+  async listCommercePages({ userId, commerceId }) {
+    const result = await executeFunction('usp_social_intelligence_commerce_page_manage', [
+      'list', userId, commerceId, null, JSON.stringify({}),
+    ]);
+    return result.recordset;
+  }
+
+  async registerCommercePage({ userId, commerceId, page }) {
+    const result = await executeFunction('usp_social_intelligence_commerce_page_manage', [
+      'register', userId, commerceId, null, JSON.stringify(page),
+    ]);
+    return result.recordset[0] || null;
+  }
+
   async listPages({ userId, businessId }) {
     const result = await executeFunction('usp_social_intelligence_page_manage', [
       'list', userId, businessId, null, JSON.stringify({}),
