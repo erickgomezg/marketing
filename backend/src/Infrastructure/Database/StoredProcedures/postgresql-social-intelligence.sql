@@ -484,6 +484,11 @@ BEGIN
       FROM public.si_commerce_page p
       JOIN public.social_platform sp ON sp.social_platform_id=p.social_platform_id
       WHERE p.commerce_id=p_commerce_id
+        AND (v_role='Administrador' OR EXISTS (
+          SELECT 1 FROM public.user_business_platform_permission perm
+          WHERE perm.user_id=p_user_id AND perm.business_id=v_commerce.business_id
+            AND perm.social_platform_id=p.social_platform_id AND perm.is_active=true
+        ))
       ORDER BY p.created_at DESC;
     RETURN;
   END IF;
