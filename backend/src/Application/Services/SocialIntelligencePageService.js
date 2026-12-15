@@ -103,6 +103,24 @@ export class SocialIntelligencePageService {
     return this.repository.deactivateCommerce({ userId, commerceId });
   }
 
+  listCommercePages({ userId, commerceId }) {
+    return this.repository.listCommercePages({ userId, commerceId });
+  }
+
+  registerCommercePage({ userId, commerceId, page }) {
+    const name = typeof page?.name === 'string' ? page.name.trim() : '';
+    const url = typeof page?.url === 'string' ? page.url.trim() : '';
+    const platform = typeof page?.platform === 'string' ? page.platform.trim().toLowerCase() : '';
+    if (!name || name.length > 160 || !url || url.length > 2048
+      || !['facebook', 'instagram', 'tiktok'].includes(platform)) {
+      throw Object.assign(new Error('FANPAGE_INVALID'), { code: '22023' });
+    }
+    // Deliberately do not parse, normalize, fetch or validate the URL in this registration phase.
+    return this.repository.registerCommercePage({
+      userId, commerceId, page: { name, url, platform },
+    });
+  }
+
   listPages({ userId, businessId }) {
     return this.repository.listPages({ userId, businessId });
   }
