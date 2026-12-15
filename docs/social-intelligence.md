@@ -172,3 +172,4 @@ No ejecutar migraciones ni despliegues directamente en producción como parte de
 - No se ejecuta JavaScript, no se inicia sesión, no se resuelven CAPTCHAs ni se evaden controles de acceso.
 - Próximo paso después de observar respuestas reales: comparar HTML por plataforma, identificar campos repetibles y recién entonces diseñar columnas y Stored Procedures de extracción/histórico. No almacenar HTML completo ni definir aún un esquema de métricas basado en datos supuestos.
 "
+- El primer inspector usa `CheerioCrawler` de Crawlee v4 y ejecuta la petición con `followRedirect: false`; las redirecciones no se siguen automáticamente.
