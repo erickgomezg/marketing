@@ -159,3 +159,16 @@ Los cambios están versionados en GitHub sobre `dev`. Aún se debe ejecutar en u
 - Prueba API con Administrador y Viewer, incluyendo aislamiento de negocio/plataforma y lotes parcialmente inválidos.
 
 No ejecutar migraciones ni despliegues directamente en producción como parte de esta fase.
+
+
+## Fase Crawlee: inspección inicial de HTML
+
+- Dependencia incorporada: `crawlee@^4.0.1` (Apache-2.0). Crawlee 4 requiere Node.js 22.15 o superior; la imagen del backend usa Node 22 Alpine.
+- Se utiliza inicialmente `CheerioCrawler`: realiza HTTP y parsea HTML sin ejecutar JavaScript. Esta fase permite inspeccionar HTML inicial y metadatos; no promete obtener datos que se carguen sólo después de ejecutar JavaScript.
+- Endpoint Admin: `POST /api/social-intelligence/commerces/:commerceId/pages/:pageId/inspect`. Sólo inspecciona una URL ya registrada y perteneciente al comercio solicitado.
+- Se devuelve una vista previa de hasta 50 KB del HTML, tamaño total limitado a 1 MB y metadatos Open Graph/Twitter/canonical. El HTML no se persiste en PostgreSQL en esta fase.
+- Respeta robots.txt, limita la inspección a una solicitud, concurrencia 1, sin reintentos y con timeout.
+- Se valida HTTPS, allowlist de dominios sociales y resolución DNS pública antes de iniciar la inspección. Se comprueba también que la URL final siga en la allowlist.
+- No se ejecuta JavaScript, no se inicia sesión, no se resuelven CAPTCHAs ni se evaden controles de acceso.
+- Próximo paso después de observar respuestas reales: comparar HTML por plataforma, identificar campos repetibles y recién entonces diseñar columnas y Stored Procedures de extracción/histórico. No almacenar HTML completo ni definir aún un esquema de métricas basado en datos supuestos.
+"
