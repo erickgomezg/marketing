@@ -1,6 +1,34 @@
 import { executeFunction } from '../Database/Connection/postgres.js';
 
 export class PostgresSocialIntelligenceRepository {
+  async listCommerces({ userId, businessId }) {
+    const result = await executeFunction('usp_social_intelligence_commerce_manage', [
+      'list', userId, null, businessId, JSON.stringify({}),
+    ]);
+    return result.recordset;
+  }
+
+  async createCommerce({ userId, businessId, commerce }) {
+    const result = await executeFunction('usp_social_intelligence_commerce_manage', [
+      'create', userId, null, businessId, JSON.stringify(commerce),
+    ]);
+    return result.recordset[0] || null;
+  }
+
+  async updateCommerce({ userId, commerceId, commerce }) {
+    const result = await executeFunction('usp_social_intelligence_commerce_manage', [
+      'update', userId, commerceId, null, JSON.stringify(commerce),
+    ]);
+    return result.recordset[0] || null;
+  }
+
+  async deactivateCommerce({ userId, commerceId }) {
+    const result = await executeFunction('usp_social_intelligence_commerce_manage', [
+      'deactivate', userId, commerceId, null, JSON.stringify({}),
+    ]);
+    return result.recordset[0] || null;
+  }
+
   async listPages({ userId, businessId }) {
     const result = await executeFunction('usp_social_intelligence_page_manage', [
       'list', userId, businessId, null, JSON.stringify({}),
