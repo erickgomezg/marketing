@@ -471,6 +471,8 @@ BEGIN
     IF NOT FOUND THEN RAISE EXCEPTION USING ERRCODE='22023',MESSAGE='Active commerce required'; END IF;
     IF v_role <> 'Administrador' AND NOT EXISTS (
       SELECT 1 FROM public.user_business_platform_permission perm
+      JOIN public.si_commerce_page allowed_page ON allowed_page.commerce_id=p_commerce_id
+        AND allowed_page.social_platform_id=perm.social_platform_id
       WHERE perm.user_id=p_user_id AND perm.business_id=v_commerce.business_id AND perm.is_active=true
     ) THEN RAISE EXCEPTION USING ERRCODE='42501',MESSAGE='Commerce access denied'; END IF;
     RETURN QUERY
