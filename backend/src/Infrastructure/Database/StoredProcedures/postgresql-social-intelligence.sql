@@ -389,7 +389,7 @@ BEGIN
   IF p_accion='create' THEN
     v_name:=nullif(btrim(p_payload->>'name'),'');
     v_description:=nullif(btrim(p_payload->>'description'),'');
-    IF v_name IS NULL OR length(v_name)>160 OR length(v_description)>500 THEN
+    IF v_name IS NULL OR length(v_name)>160 OR coalesce(length(v_description),0)>500 THEN
       RAISE EXCEPTION USING ERRCODE='22023',MESSAGE='Invalid commerce data';
     END IF;
     BEGIN
