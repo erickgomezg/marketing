@@ -1171,3 +1171,37 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   .social-intelligence-page .si-form-footer { align-items:stretch; flex-direction:column; }
   .social-intelligence-page .si-primary-button { width:100%; }
 }
+
+
+/* Social Intelligence — selectable URL rows */
+.social-intelligence-page .si-page-select {
+  display:flex;
+  flex-direction:column;
+  align-items:flex-start;
+  gap:5px;
+  padding:7px 10px;
+  margin:-7px -10px;
+  border:1px solid transparent;
+  border-radius:10px;
+  background:transparent;
+  color:inherit;
+  text-align:left;
+  cursor:pointer;
+  transition:background .18s ease,border-color .18s ease;
+}
+.social-intelligence-page .si-page-select:hover {
+  background:#f5f8fc;
+  border-color:#e5eaf2;
+}
+.social-intelligence-page .si-page-select[aria-pressed="true"] {
+  background:#eef5ff;
+  border-color:#c9ddff;
+}
+.social-intelligence-page .si-page-select small {
+  color:#7b8492;
+  font-size:12px;
+  font-weight:500;
+}
+.social-intelligence-page .si-page-select[aria-pressed="true"] small {
+  color:#1769cf;
+}
