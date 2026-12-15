@@ -373,9 +373,13 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM public.business WHERE business_id=p_business_id AND status='Active') THEN
       RAISE EXCEPTION USING ERRCODE='22023',MESSAGE='Active business required';
     END IF;
-    INSERT INTO public.si_commerce(business_id,name,description,created_by_user_id)
-    VALUES(p_business_id,v_name,v_description,p_user_id)
-    RETURNING commerce_id INTO v_result;
+    BEGIN
+      INSERT INTO public.si_commerce(business_id,name,description,created_by_user_id)
+      VALUES(p_business_id,v_name,v_description,p_user_id)
+      RETURNING commerce_id INTO v_result;
+    EXCEPTION WHEN unique_violation THEN
+      RAISE EXCEPTION USING ERRCODE='22023',MESSAGE='A commerce with this name already exists in this workspace';
+    END;
     INSERT INTO public.audit_log(actor_user_id,action,details)
     VALUES(p_user_id,'social_intelligence.commerce_created',
       jsonb_build_object('commerceId',v_result,'businessId',p_business_id,'name',v_name)::text);
