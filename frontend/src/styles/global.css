@@ -958,3 +958,103 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 @media(max-width:640px) { .si-metrics-grid { grid-template-columns:1fr; } .si-demo-post-top { align-items:flex-start; flex-direction:column; gap:4px; } }
 
 .si-url-text { display:inline-block; max-width:420px; overflow-wrap:anywhere; color:#68717f; font-size:10px; }
+
+
+/* Social Intelligence — Bootstrap 5 layout with an Apple-inspired visual language */
+.social-intelligence-page {
+  --si-ink:#1d1d1f; --si-muted:#86868b; --si-line:#e8e8ed; --si-blue:#0071e3;
+  max-width:1440px; margin:0 auto; padding:34px clamp(18px,3vw,42px) 64px;
+  color:var(--si-ink); font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","Segoe UI",sans-serif;
+}
+.social-intelligence-page .page-title,
+.social-intelligence-page .page-header { margin-bottom:26px; }
+.social-intelligence-page .si-toolbar {
+  display:flex; align-items:end; justify-content:space-between; gap:16px;
+  padding:18px 20px; margin:0 0 22px; border:1px solid var(--si-line);
+  border-radius:18px; background:rgba(255,255,255,.82); box-shadow:0 4px 18px rgba(0,0,0,.025);
+}
+.social-intelligence-page .si-business-field { display:grid; gap:7px; min-width:min(320px,100%); color:#6e6e73; font-size:12px; font-weight:600; }
+.social-intelligence-page .si-business-field select,
+.social-intelligence-page .si-form-field input,
+.social-intelligence-page .si-form-field select {
+  width:100%; min-height:44px; padding:0 13px; border:1px solid #d2d2d7; border-radius:11px;
+  color:#1d1d1f; background:#fff; font-size:14px; box-shadow:none; transition:border-color .18s,box-shadow .18s;
+}
+.social-intelligence-page .si-business-field select:focus,
+.social-intelligence-page .si-form-field input:focus,
+.social-intelligence-page .si-form-field select:focus { border-color:var(--si-blue); outline:0; box-shadow:0 0 0 4px rgba(0,113,227,.12); }
+.social-intelligence-page .si-form-help { color:var(--si-muted); font-size:12px; line-height:1.5; }
+.social-intelligence-page .si-form-card,
+.social-intelligence-page > .card,
+.social-intelligence-page .card {
+  margin-bottom:18px; border:1px solid rgba(0,0,0,.055); border-radius:20px;
+  background:#fff; box-shadow:0 5px 24px rgba(0,0,0,.035); overflow:hidden;
+}
+.social-intelligence-page .card-body { padding:24px; }
+.social-intelligence-page .si-form-grid {
+  display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:18px; align-items:end;
+}
+.social-intelligence-page .si-form-field { display:grid; gap:8px; color:#424245; font-size:12px; font-weight:600; }
+.social-intelligence-page .si-form-footer {
+  display:flex; align-items:center; justify-content:space-between; gap:16px; margin-top:20px; padding-top:18px;
+  border-top:1px solid #f0f0f2;
+}
+.social-intelligence-page .si-primary-button,
+.social-intelligence-page .si-secondary-button,
+.social-intelligence-page .button-secondary {
+  display:inline-flex; align-items:center; justify-content:center; gap:8px; min-height:40px;
+  padding:0 17px; border:0; border-radius:999px; color:#fff; background:var(--si-blue);
+  font-size:12px; font-weight:600; box-shadow:none; transition:background .18s,transform .18s;
+}
+.social-intelligence-page .si-primary-button:hover { color:#fff; background:#0077ed; transform:translateY(-1px); }
+.social-intelligence-page .si-primary-button:disabled { opacity:.45; cursor:not-allowed; transform:none; }
+.social-intelligence-page .si-commerce-list { display:grid; grid-template-columns:repeat(auto-fill,minmax(230px,1fr)); gap:10px; }
+.social-intelligence-page .si-commerce-choice {
+  min-height:76px; padding:15px 16px; border:1px solid var(--si-line); border-radius:15px;
+  background:#fff; color:var(--si-ink); transition:border-color .18s,background .18s,box-shadow .18s;
+}
+.social-intelligence-page .si-commerce-choice:hover { border-color:#b8d5f5; background:#fbfdff; }
+.social-intelligence-page .si-commerce-choice.active { border-color:#80b9f5; background:#f5f9ff; box-shadow:0 0 0 3px rgba(0,113,227,.08); }
+.social-intelligence-page .si-commerce-choice strong { font-size:13px; letter-spacing:-.2px; }
+.social-intelligence-page .si-commerce-choice small { font-size:11px; }
+.social-intelligence-page .si-commerce-count { padding:6px 9px; border-radius:999px; color:#555; background:#f5f5f7; font-size:10px; }
+.social-intelligence-page .si-table-wrap { overflow-x:auto; }
+.social-intelligence-page .si-table { width:100%; border-collapse:collapse; }
+.social-intelligence-page .si-table th {
+  padding:13px 15px; border-bottom:1px solid var(--si-line); color:#86868b;
+  background:#fafafa; font-size:9px; font-weight:700; letter-spacing:.65px; white-space:nowrap;
+}
+.social-intelligence-page .si-table td { padding:15px; border-bottom:1px solid #f0f0f2; color:#424245; font-size:12px; vertical-align:middle; }
+.social-intelligence-page .si-table tr:last-child td { border-bottom:0; }
+.social-intelligence-page .si-platform-label { gap:8px; color:#424245; font-size:12px; font-weight:600; }
+.social-intelligence-page .si-platform-label svg { color:#6e6e73; }
+.social-intelligence-page .si-status { display:inline-flex; padding:6px 10px; border-radius:999px; color:#68686d; background:#f5f5f7; font-size:10px; font-weight:600; white-space:nowrap; }
+.social-intelligence-page .si-demo-banner {
+  margin:25px 0 12px; padding:9px 13px; border:0; border-radius:8px;
+  color:#8a6a25; background:#fff8e8; font-size:10px; letter-spacing:.5px;
+}
+.social-intelligence-page .si-metrics-grid { gap:16px; }
+.social-intelligence-page .si-demo-metric { padding:7px 2px; }
+.social-intelligence-page .si-demo-metric svg { color:#0071e3; }
+.social-intelligence-page .si-demo-metric span { color:#6e6e73; font-size:12px; }
+.social-intelligence-page .si-demo-metric strong { margin-top:7px; font-size:34px; font-weight:650; letter-spacing:-1.3px; }
+.social-intelligence-page .si-demo-metric small { margin-top:2px; color:#86868b; font-size:11px; }
+.social-intelligence-page .si-demo-post { padding:19px 0; }
+.social-intelligence-page .si-demo-post-top { color:#1d1d1f; font-size:13px; }
+.social-intelligence-page .si-demo-post-top small { font-size:11px; }
+.social-intelligence-page .si-demo-post p { margin:10px 0; color:#515154; font-size:13px; }
+.social-intelligence-page .si-demo-post-stats { gap:18px; font-size:11px; }
+.social-intelligence-page .si-empty { display:flex; align-items:center; justify-content:center; flex-direction:column; gap:8px; min-height:150px; color:#86868b; font-size:12px; text-align:center; }
+.social-intelligence-page .si-empty strong { color:#1d1d1f; font-size:14px; }
+.social-intelligence-page .si-notice { margin:16px 0; padding:13px 16px; border:1px solid #cce8d5; border-radius:12px; color:#246b3a; background:#f3fbf5; font-size:12px; }
+.social-intelligence-page .si-notice.si-error { border-color:#f0caca; color:#a12d2d; background:#fff6f6; }
+.social-intelligence-page .si-security-note { display:flex; gap:12px; margin-top:18px; padding:16px 18px; border:1px solid var(--si-line); border-radius:15px; color:#6e6e73; background:#fafafa; font-size:11px; line-height:1.6; }
+.social-intelligence-page .si-security-note strong { display:block; margin-bottom:3px; color:#424245; font-size:12px; }
+.social-intelligence-page .si-url-text { max-width:360px; color:#6e6e73; font-size:11px; }
+@media(max-width:767px) {
+ .social-intelligence-page { padding:22px 14px 42px; }
+ .social-intelligence-page .si-toolbar,.social-intelligence-page .si-form-footer { align-items:stretch; flex-direction:column; }
+ .social-intelligence-page .si-form-grid { grid-template-columns:1fr; }
+ .social-intelligence-page .si-primary-button { width:100%; }
+ .social-intelligence-page .card-body { padding:18px; }
+}
