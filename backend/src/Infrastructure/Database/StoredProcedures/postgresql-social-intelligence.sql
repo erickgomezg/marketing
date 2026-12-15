@@ -4,6 +4,7 @@ CREATE TABLE IF NOT EXISTS public.si_tracked_page (
   business_id uuid NOT NULL REFERENCES public.business(business_id),
   social_platform_id integer NOT NULL REFERENCES public.social_platform(social_platform_id),
   page_type varchar(20) NOT NULL CHECK (page_type IN ('client','competitor')),
+  page_name varchar(160) NOT NULL,
   submitted_url varchar(2048) NOT NULL,
   canonical_url varchar(2048) NOT NULL,
   normalized_handle varchar(120) NOT NULL,
@@ -347,6 +348,9 @@ CREATE TABLE IF NOT EXISTS public.si_commerce_page (
   updated_at timestamptz NOT NULL DEFAULT now(),
   UNIQUE(commerce_id,social_platform_id,canonical_url)
 );
+ALTER TABLE public.si_commerce_page ADD COLUMN IF NOT EXISTS page_name varchar(160);
+UPDATE public.si_commerce_page SET page_name=normalized_handle WHERE page_name IS NULL;
+ALTER TABLE public.si_commerce_page ALTER COLUMN page_name SET NOT NULL;
 CREATE INDEX IF NOT EXISTS ix_si_commerce_page_commerce
   ON public.si_commerce_page(commerce_id,created_at DESC);
 REVOKE ALL ON public.si_commerce_page FROM PUBLIC;
@@ -440,3 +444,87 @@ BEGIN
 END;
 $$;
 REVOKE ALL ON FUNCTION public.usp_social_intelligence_commerce_manage(varchar,uuid,uuid,uuid,jsonb) FROM PUBLIC;
+
+
+-- Commerce fanpage registry. Registration stores the supplied URL and chosen network as-is;
+-- no remote validation, crawling or profile lookup is performed at this stage.
+CREATE OR REPLACE FUNCTION public.usp_social_intelligence_commerce_page_manage(
+  p_accion varchar(20), p_user_id uuid, p_commerce_id uuid, p_page_id uuid, p_payload jsonb
+) RETURNS SETOF jsonb
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp
+AS $$
+DECLARE
+  v_role varchar(20);
+  v_platform_id integer;
+  v_platform_code varchar(30);
+  v_page_id uuid;
+  v_name varchar(160);
+  v_url varchar(2048);
+  v_commerce record;
+BEGIN
+  SELECT role INTO v_role FROM public.app_user
+  WHERE user_id=p_user_id AND is_active=true;
+  IF v_role IS NULL THEN RAISE EXCEPTION USING ERRCODE='42501',MESSAGE='Active user required'; END IF;
+
+  IF p_accion='list' THEN
+    SELECT * INTO v_commerce FROM public.si_commerce WHERE commerce_id=p_commerce_id AND status='Active';
+    IF NOT FOUND THEN RAISE EXCEPTION USING ERRCODE='22023',MESSAGE='Active commerce required'; END IF;
+    IF v_role <> 'Administrador' AND NOT EXISTS (
+      SELECT 1 FROM public.user_business_platform_permission perm
+      WHERE perm.user_id=p_user_id AND perm.business_id=v_commerce.business_id AND perm.is_active=true
+    ) THEN RAISE EXCEPTION USING ERRCODE='42501',MESSAGE='Commerce access denied'; END IF;
+    RETURN QUERY
+      SELECT jsonb_build_object(
+        'pageId',p.commerce_page_id,'commerceId',p.commerce_id,'name',p.page_name,
+        'url',p.submitted_url,'platform',sp.code,'platformName',sp.name,
+        'status',p.status,'createdAt',p.created_at
+      )
+      FROM public.si_commerce_page p
+      JOIN public.social_platform sp ON sp.social_platform_id=p.social_platform_id
+      WHERE p.commerce_id=p_commerce_id
+      ORDER BY p.created_at DESC;
+    RETURN;
+  END IF;
+
+  IF v_role <> 'Administrador' THEN
+    RAISE EXCEPTION USING ERRCODE='42501',MESSAGE='Administrator role required';
+  END IF;
+
+  IF p_accion='register' THEN
+    SELECT * INTO v_commerce FROM public.si_commerce WHERE commerce_id=p_commerce_id AND status='Active';
+    IF NOT FOUND THEN RAISE EXCEPTION USING ERRCODE='22023',MESSAGE='Active commerce required'; END IF;
+    v_name:=nullif(btrim(p_payload->>'name'),'');
+    v_url:=nullif(btrim(p_payload->>'url'),'');
+    v_platform_code:=lower(coalesce(p_payload->>'platform',''));
+    IF v_name IS NULL OR length(v_name)>160 OR v_url IS NULL OR length(v_url)>2048 THEN
+      RAISE EXCEPTION USING ERRCODE='22023',MESSAGE='Name and URL are required';
+    END IF;
+    SELECT social_platform_id INTO v_platform_id
+    FROM public.social_platform WHERE code=v_platform_code AND is_active=true
+      AND v_platform_code IN ('facebook','instagram','tiktok');
+    IF v_platform_id IS NULL THEN RAISE EXCEPTION USING ERRCODE='22023',MESSAGE='Unsupported social platform'; END IF;
+
+    INSERT INTO public.si_commerce_page(
+      commerce_id,social_platform_id,page_name,submitted_url,canonical_url,
+      normalized_handle,status,created_by_user_id
+    ) VALUES (
+      p_commerce_id,v_platform_id,v_name,v_url,v_url,v_name,'PendingValidation',p_user_id
+    ) RETURNING commerce_page_id INTO v_page_id;
+
+    INSERT INTO public.audit_log(actor_user_id,action,details)
+    VALUES(p_user_id,'social_intelligence.fanpage_registered',
+      jsonb_build_object('pageId',v_page_id,'commerceId',p_commerce_id,'platform',v_platform_code)::text);
+
+    RETURN QUERY SELECT jsonb_build_object(
+      'pageId',p.commerce_page_id,'commerceId',p.commerce_id,'name',p.page_name,
+      'url',p.submitted_url,'platform',sp.code,'platformName',sp.name,
+      'status',p.status,'createdAt',p.created_at
+    ) FROM public.si_commerce_page p
+    JOIN public.social_platform sp ON sp.social_platform_id=p.social_platform_id
+    WHERE p.commerce_page_id=v_page_id;
+    RETURN;
+  END IF;
+  RAISE EXCEPTION USING ERRCODE='22023',MESSAGE='Unsupported commerce page action';
+END;
+$$;
+REVOKE ALL ON FUNCTION public.usp_social_intelligence_commerce_page_manage(varchar,uuid,uuid,uuid,jsonb) FROM PUBLIC;
