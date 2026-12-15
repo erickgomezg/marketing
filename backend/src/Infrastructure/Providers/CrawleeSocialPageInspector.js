@@ -1,4 +1,4 @@
-import { CheerioCrawler } from 'crawlee';
+import { CheerioCrawler, MemoryStorageBackend } from 'crawlee';
 import { lookup } from 'node:dns/promises';
 import { isIP } from 'node:net';
 
@@ -47,6 +47,7 @@ export class CrawleeSocialPageInspector {
 
     let result=null;
     const crawler=new CheerioCrawler({
+      storageBackend:new MemoryStorageBackend(),
       maxRequestsPerCrawl:1,
       maxConcurrency:1,
       maxRequestRetries:0,
