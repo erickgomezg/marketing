@@ -331,6 +331,26 @@ CREATE INDEX IF NOT EXISTS ix_si_commerce_business_status
   ON public.si_commerce(business_id,status,created_at DESC);
 REVOKE ALL ON public.si_commerce FROM PUBLIC;
 
+
+-- URL registry attached to a commerce. One URL has exactly one social platform.
+CREATE TABLE IF NOT EXISTS public.si_commerce_page (
+  commerce_page_id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  commerce_id uuid NOT NULL REFERENCES public.si_commerce(commerce_id),
+  social_platform_id integer NOT NULL REFERENCES public.social_platform(social_platform_id),
+  submitted_url varchar(2048) NOT NULL,
+  canonical_url varchar(2048) NOT NULL,
+  normalized_handle varchar(120) NOT NULL,
+  status varchar(30) NOT NULL DEFAULT 'PendingValidation'
+    CHECK (status IN ('PendingValidation','Active','Paused','Unavailable','AccessRequired')),
+  created_by_user_id uuid NOT NULL REFERENCES public.app_user(user_id),
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now(),
+  UNIQUE(commerce_id,social_platform_id,canonical_url)
+);
+CREATE INDEX IF NOT EXISTS ix_si_commerce_page_commerce
+  ON public.si_commerce_page(commerce_id,created_at DESC);
+REVOKE ALL ON public.si_commerce_page FROM PUBLIC;
+
 CREATE OR REPLACE FUNCTION public.usp_social_intelligence_commerce_manage(
   p_accion varchar(20), p_user_id uuid, p_commerce_id uuid, p_business_id uuid, p_payload jsonb
 ) RETURNS SETOF jsonb
@@ -420,22 +440,3 @@ BEGIN
 END;
 $$;
 REVOKE ALL ON FUNCTION public.usp_social_intelligence_commerce_manage(varchar,uuid,uuid,uuid,jsonb) FROM PUBLIC;
-
--- URL registry attached to a commerce. One URL has exactly one social platform.
-CREATE TABLE IF NOT EXISTS public.si_commerce_page (
-  commerce_page_id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  commerce_id uuid NOT NULL REFERENCES public.si_commerce(commerce_id),
-  social_platform_id integer NOT NULL REFERENCES public.social_platform(social_platform_id),
-  submitted_url varchar(2048) NOT NULL,
-  canonical_url varchar(2048) NOT NULL,
-  normalized_handle varchar(120) NOT NULL,
-  status varchar(30) NOT NULL DEFAULT 'PendingValidation'
-    CHECK (status IN ('PendingValidation','Active','Paused','Unavailable','AccessRequired')),
-  created_by_user_id uuid NOT NULL REFERENCES public.app_user(user_id),
-  created_at timestamptz NOT NULL DEFAULT now(),
-  updated_at timestamptz NOT NULL DEFAULT now(),
-  UNIQUE(commerce_id,social_platform_id,canonical_url)
-);
-CREATE INDEX IF NOT EXISTS ix_si_commerce_page_commerce
-  ON public.si_commerce_page(commerce_id,created_at DESC);
-REVOKE ALL ON public.si_commerce_page FROM PUBLIC;
