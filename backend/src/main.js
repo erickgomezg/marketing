@@ -36,6 +36,7 @@ import { PostgresSocialIntelligenceRepository } from './Infrastructure/Repositor
 import { SocialIntelligencePageService } from './Application/Services/SocialIntelligencePageService.js';
 import { SocialIntelligenceCaptureWorker } from './Application/Services/SocialIntelligenceCaptureWorker.js';
 import { PublicSocialPageCaptureProvider } from './Infrastructure/Providers/PublicSocialPageCaptureProvider.js';
+import { CrawleeSocialPageInspector } from './Infrastructure/Providers/CrawleeSocialPageInspector.js';
 import { MetaConnectionService } from './Application/Services/MetaConnectionService.js';
 import { createAuthController } from './Presentation/Controllers/AuthController.js';
 import { PostgresUserRepository } from './Infrastructure/Repositories/PostgresUserRepository.js';
@@ -91,7 +92,10 @@ const metaConnectionService = new MetaConnectionService({
 });
 app.use('/integrations/meta', createMetaIntegrationRoutes({ service: metaConnectionService, authenticate }));
 const socialIntelligenceRepository = new PostgresSocialIntelligenceRepository();
-const socialIntelligencePageService = new SocialIntelligencePageService({ repository: socialIntelligenceRepository });
+const socialIntelligencePageService = new SocialIntelligencePageService({
+  repository: socialIntelligenceRepository,
+  pageInspector: new CrawleeSocialPageInspector(),
+});
 app.use('/social-intelligence', createSocialIntelligenceRoutes({ authenticate, requireAdministrator, service: socialIntelligencePageService }));
 const socialIntelligenceCaptureWorker = new SocialIntelligenceCaptureWorker({ repository: socialIntelligenceRepository, provider: new PublicSocialPageCaptureProvider() });
 socialIntelligenceCaptureWorker.start();
