@@ -1,6 +1,7 @@
 import { PlaywrightCrawler, MemoryStorageBackend } from 'crawlee';
 import { lookup } from 'node:dns/promises';
 import { isIP } from 'node:net';
+import { detectLoginRequired } from './detectSocialLoginWall.js';
 
 const ALLOWED_HOSTS = new Set([
   'facebook.com', 'www.facebook.com', 'm.facebook.com', 'fb.com', 'www.fb.com',
@@ -57,12 +58,7 @@ async function readMeta(page, selector) {
 export class PlaywrightSocialPageInspector {
   async inspect({ url, platform }) {
     let parsed;
-    try {
-      parsed = new URL(url);
-    } catch {
-      return { status: 'rejected', reason: 'INVALID_URL' };
-    }
-
+    try { parsed = new URL(url); } catch { return { status: 'rejected', reason: 'INVALID_URL' }; }
     if (parsed.protocol !== 'https:' || !ALLOWED_HOSTS.has(parsed.hostname.toLowerCase())
       || parsed.username || parsed.password) {
       return { status: 'rejected', reason: 'HOST_NOT_ALLOWED' };
@@ -89,19 +85,11 @@ export class PlaywrightSocialPageInspector {
       preNavigationHooks: [async ({ page }) => {
         await page.route('**/*', async (route) => {
           let target;
-          try {
-            target = new URL(route.request().url());
-          } catch {
-            await route.abort();
-            return;
-          }
+          try { target = new URL(route.request().url()); } catch { await route.abort(); return; }
           const allowed = target.protocol === 'https:'
             && ALLOWED_HOSTS.has(target.hostname.toLowerCase())
             && await resolvePublicHost(target.hostname, dnsCache);
-          if (!allowed) {
-            await route.abort();
-            return;
-          }
+          if (!allowed) { await route.abort(); return; }
           await route.continue();
         });
       }],
@@ -114,15 +102,29 @@ export class PlaywrightSocialPageInspector {
         };
       },
       async requestHandler({ request, page, response }) {
-        const finalUrl = new URL(page.url() || request.url);
-        if (finalUrl.protocol !== 'https:' || !ALLOWED_HOSTS.has(finalUrl.hostname.toLowerCase())
-          || !await resolvePublicHost(finalUrl.hostname, dnsCache)) {
+        const finalUrl = page.url() || request.url;
+        let final;
+        try { final = new URL(finalUrl); } catch { result = { status: 'rejected', reason: 'INVALID_FINAL_URL' }; return; }
+        if (final.protocol !== 'https:' || !ALLOWED_HOSTS.has(final.hostname.toLowerCase())
+          || !await resolvePublicHost(final.hostname, dnsCache)) {
           result = { status: 'rejected', reason: 'REDIRECT_HOST_NOT_ALLOWED' };
           return;
         }
 
         await page.waitForTimeout(RENDER_WAIT_MS);
         const html = await page.content();
+        const title = await page.title().catch(() => '');
+        if (detectLoginRequired({ url: finalUrl, title, html })) {
+          result = {
+            status: 'login_required',
+            reason: 'LOGIN_REQUIRED',
+            requestedUrl: request.url,
+            finalUrl,
+            httpStatus: response?.status() ?? null,
+            inspectedAt: new Date().toISOString(),
+          };
+          return;
+        }
         const htmlBytes = Buffer.byteLength(html, 'utf8');
         if (htmlBytes > MAX_HTML_BYTES) {
           result = { status: 'rejected', reason: 'HTML_TOO_LARGE', httpStatus: response?.status() ?? null };
@@ -130,7 +132,7 @@ export class PlaywrightSocialPageInspector {
         }
 
         const metadata = {
-          title: await page.title().catch(() => null),
+          title: title || null,
           ogTitle: await readMeta(page, 'meta[property="og:title"]'),
           description: await readMeta(page, 'meta[property="og:description"],meta[name="description"]'),
           ogType: await readMeta(page, 'meta[property="og:type"]'),
@@ -145,7 +147,7 @@ export class PlaywrightSocialPageInspector {
         result = {
           status: response?.ok() ? 'captured' : 'http_error',
           requestedUrl: request.url,
-          finalUrl: page.url(),
+          finalUrl,
           httpStatus: response?.status() ?? null,
           htmlBytes,
           htmlTruncated: html.length > MAX_HTML_PREVIEW,
@@ -167,10 +169,7 @@ export class PlaywrightSocialPageInspector {
       await crawler.run([{ url: parsed.toString(), followRedirect: false }]);
       return result || { status: 'no_result', reason: 'NO_HTML_RETURNED' };
     } catch (error) {
-      return {
-        status: 'crawl_failed',
-        reason: error?.name === 'TimeoutError' ? 'CRAWL_TIMEOUT' : 'CRAWL_FAILED',
-      };
+      return { status: 'crawl_failed', reason: error?.name === 'TimeoutError' ? 'CRAWL_TIMEOUT' : 'CRAWL_FAILED' };
     } finally {
       await crawler.teardown().catch(() => {});
     }

@@ -1,6 +1,7 @@
 import { CheerioCrawler, MemoryStorageBackend } from 'crawlee';
 import { lookup } from 'node:dns/promises';
 import { isIP } from 'node:net';
+import { detectLoginRequired } from './detectSocialLoginWall.js';
 
 const ALLOWED_HOSTS = new Set([
   'facebook.com','www.facebook.com','m.facebook.com','fb.com','www.fb.com',
@@ -63,24 +64,31 @@ export class CrawleeSocialPageInspector {
         };
       },
       async requestHandler({request,response,body,contentType,$}) {
-        const finalUrl=new URL(response.url || request.url);
-        if (finalUrl.protocol!=='https:' || !ALLOWED_HOSTS.has(finalUrl.hostname.toLowerCase())) {
+        const finalUrl=response.url || request.url;
+        let final;
+        try { final=new URL(finalUrl); } catch { result={status:'rejected',reason:'INVALID_FINAL_URL'}; return; }
+        if (final.protocol!=='https:' || !ALLOWED_HOSTS.has(final.hostname.toLowerCase())) {
           result={status:'rejected',reason:'REDIRECT_HOST_NOT_ALLOWED'}; return;
         }
         const html=typeof body==='string'?body:String(body??'');
+        const title=$('title').first().text().trim() || '';
+        if (detectLoginRequired({url:finalUrl,title,html})) {
+          result={status:'login_required',reason:'LOGIN_REQUIRED',requestedUrl:request.url,finalUrl,httpStatus:response.status,inspectedAt:new Date().toISOString()};
+          return;
+        }
         const htmlBytes=Buffer.byteLength(html,'utf8');
         if (htmlBytes>MAX_HTML_BYTES) { result={status:'rejected',reason:'HTML_TOO_LARGE',httpStatus:response.status}; return; }
         result={
           status:response.status>=200 && response.status<300?'captured':'http_error',
           requestedUrl:request.url,
-          finalUrl:response.url || request.url,
+          finalUrl,
           httpStatus:response.status,
           contentType:contentType?.type || response.headers?.get?.('content-type') || null,
           htmlBytes,
           htmlTruncated:html.length>MAX_HTML_PREVIEW,
           htmlPreview:html.slice(0,MAX_HTML_PREVIEW),
           metadata:{
-            title:$('title').first().text().trim() || null,
+            title:title || null,
             ogTitle:meta($,'og:title'),
             description:meta($,'og:description') || meta($,'description'),
             ogType:meta($,'og:type'),

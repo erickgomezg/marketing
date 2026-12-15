@@ -195,7 +195,7 @@ export default function SocialIntelligencePage({ user }) {
       </Card>}
 
       <Card>
-        <CardHeading title={`Fanpages de ${selectedCommerce.name}`} subtitle="Selecciona una URL para consultar su resumen y publicaciones de ejemplo." action={<span className="si-form-help">{pages.length} páginas</span>} />
+        <CardHeading title={`Fanpages de ${selectedCommerce.name}`} subtitle="Solo se inspeccionan fanpages públicas que puedan consultarse sin iniciar sesión. No se intenta acceder a contenido privado ni superar controles de acceso." action={<span className="si-form-help">{pages.length} páginas</span>} />
         {loadingPages ? <div className="si-empty"><LoaderCircle size={20} className="spin" />Cargando URLs…</div>
           : pages.length === 0 ? <div className="si-empty"><Activity size={22} /><strong>Aún no hay URLs</strong>Agrega la primera fanpage de este comercio.</div>
             : <div className="si-table-wrap"><table className="si-table">
@@ -208,7 +208,7 @@ export default function SocialIntelligencePage({ user }) {
             </table></div>}
       </Card>
 
-      {inspection && <Card className="si-html-inspection"><CardHeading title="HTML recibido por Crawlee" subtitle={`Resultado de ${inspection.finalUrl || inspection.requestedUrl || 'la URL'} · HTTP ${inspection.httpStatus ?? '—'} · ${inspection.htmlBytes ?? 0} bytes${inspection.htmlTruncated ? ' · vista truncada a 50 KB' : ''}`} /><div className="si-html-meta"><strong>Metadatos detectados</strong><pre>{JSON.stringify(inspection.metadata || { reason: inspection.reason, status: inspection.status }, null, 2)}</pre></div>{inspection.htmlPreview && <div className="si-html-source"><strong>HTML original (vista previa)</strong><pre>{inspection.htmlPreview}</pre></div>}</Card>}
+      {inspection && <Card className="si-html-inspection"><CardHeading title={inspection.status === 'captured' ? 'HTML público capturado' : inspection.status === 'login_required' ? 'Fanpage requiere inicio de sesión' : 'Inspección no disponible'} subtitle={`${inspection.finalUrl || inspection.requestedUrl || 'URL social'} · HTTP ${inspection.httpStatus ?? '—'}${inspection.htmlBytes ? ` · ${inspection.htmlBytes} bytes` : ''}${inspection.htmlTruncated ? ' · vista truncada a 50 KB' : ''}`} /><div className="si-html-meta"><strong>{inspection.status === 'captured' ? 'Metadatos detectados' : 'Resultado'}</strong><pre>{JSON.stringify(inspection.metadata || { reason: inspection.reason, status: inspection.status }, null, 2)}</pre></div>{inspection.status === 'login_required' && <p>Esta página no está disponible públicamente sin autenticación. No se guardó ni se mostró su HTML.</p>}{inspection.htmlPreview && <div className="si-html-source"><strong>HTML público (vista previa)</strong><pre>{inspection.htmlPreview}</pre></div>}</Card>}
       <div className="si-demo-banner">MAQUETA · Datos ilustrativos, no consultados de la red social</div>
       <div className="si-metrics-grid">
         <Card><div className="si-demo-metric"><Users size={18} /><span>Seguidores</span><strong>{demoFollowers}</strong><small>{selectedPage ? 'Valor de demostración' : 'Registra una URL para ver la maqueta'}</small></div></Card>
