@@ -101,9 +101,20 @@ export function createSocialIntelligenceRoutes({ authenticate, requireAdministra
     } catch (error) { next(error); }
   });
 
-  router.use((error, _request, response, _next) => {
-    if (error.code === '42501') return response.status(403).json({ error: 'No tienes permisos para consultar estas páginas.' });
-    if (error.code === '22023') return response.status(400).json({ error: 'Los datos enviados no son válidos.' });
+  router.use((error, request, response, _next) => {
+    // Log only technical metadata; never log tokens, cookies, passwords or request bodies.
+    console.error(JSON.stringify({
+      level: 'error',
+      event: 'social_intelligence_request_failed',
+      method: request.method,
+      path: request.path,
+      databaseCode: error.code || null,
+      constraint: error.constraint || null,
+      message: error.message || 'unknown_error',
+    }));
+    if (error.code === '42501') return response.status(403).json({ error: 'No tienes permisos para consultar este módulo.' });
+    if (error.code === '23505') return response.status(409).json({ error: 'Ya existe un comercio activo con ese nombre.' });
+    if (error.code === '22023') return response.status(400).json({ error: 'Revisa el nombre y la descripción. El nombre es obligatorio y admite hasta 160 caracteres; la descripción, hasta 500.' });
     return response.status(500).json({ error: 'No fue posible procesar Social Intelligence.' });
   });
 
