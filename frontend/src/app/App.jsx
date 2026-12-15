@@ -82,7 +82,8 @@ export default function App() {
     {user.role === 'Viewer'
       ? <Suspense fallback={<div className="page-loading"><span className="loading-spinner" /><span>Cargando vista…</span></div>}>
         <Routes>
-          <Route path="*" element={<div className="page"><h1>Acceso restringido</h1><p>Tu sesión Viewer no tiene acceso a este módulo.</p></div>} />
+          <Route path="/" element={<div className="page"><h1>Dashboard disponible próximamente</h1><p>Tu sesión Viewer está activa. Social Intelligence y las demás herramientas administrativas no están disponibles para este rol.</p></div>} />
+          <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </Suspense>
       : <Suspense fallback={<div className="page-loading"><span className="loading-spinner" /><span>Cargando vista…</span></div>}>
