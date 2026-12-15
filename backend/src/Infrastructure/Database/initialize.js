@@ -54,6 +54,7 @@ try {
     'REVOKE ALL ON public.si_commerce FROM %I',
     'REVOKE ALL ON public.si_commerce_page FROM %I',
     'GRANT EXECUTE ON FUNCTION public.usp_social_intelligence_commerce_manage(character varying, uuid, uuid, uuid, jsonb) TO %I',
+    'GRANT EXECUTE ON FUNCTION public.usp_social_intelligence_commerce_page_manage(character varying, uuid, uuid, uuid, jsonb) TO %I',
     'GRANT EXECUTE ON FUNCTION public.usp_social_intelligence_page_manage(character varying, uuid, uuid, uuid, jsonb) TO %I',
     'GRANT EXECUTE ON FUNCTION public.usp_social_intelligence_capture_manage(character varying, uuid, uuid, jsonb) TO %I',
     'REVOKE ALL ON public.si_page_snapshot FROM %I',
