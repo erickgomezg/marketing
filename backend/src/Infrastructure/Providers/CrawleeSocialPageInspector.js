@@ -91,7 +91,7 @@ export class CrawleeSocialPageInspector {
       },
     });
     try {
-      await crawler.run([{url:parsed.toString()}]);
+      await crawler.run([{url:parsed.toString(), followRedirect:false}]);
       return result || {status:'no_result',reason:'NO_HTML_RETURNED'};
     } catch (error) {
       return {status:'crawl_failed',reason:error?.name==='TimeoutError'?'CRAWL_TIMEOUT':'CRAWL_FAILED'};
