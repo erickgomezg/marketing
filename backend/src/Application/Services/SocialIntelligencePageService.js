@@ -73,8 +73,9 @@ export function parseSocialPageUrl(value) {
 }
 
 export class SocialIntelligencePageService {
-  constructor({ repository }) {
+  constructor({ repository, pageInspector }) {
     this.repository = repository;
+    this.pageInspector = pageInspector;
   }
 
   listCommerces({ userId }) {
@@ -107,7 +108,15 @@ export class SocialIntelligencePageService {
     return this.repository.listCommercePages({ userId, commerceId });
   }
 
-  registerCommercePage({ userId, commerceId, page }) {
+  async inspectCommercePage({ userId, commerceId, pageId }) {
+    if (!this.pageInspector) throw Object.assign(new Error('PAGE_INSPECTOR_NOT_CONFIGURED'), { code: 'INSPECTOR_NOT_CONFIGURED' });
+    const pages = await this.repository.listCommercePages({ userId, commerceId });
+    const page = pages.find((item) => item.pageId === pageId);
+    if (!page) throw Object.assign(new Error('SOCIAL_PAGE_NOT_FOUND'), { code: 'SOCIAL_PAGE_NOT_FOUND' });
+    return this.pageInspector.inspect({ url: page.url, platform: page.platform });
+  }
+
+  registerCommercePage({ userId, commerceId, page }){
     const name = typeof page?.name === 'string' ? page.name.trim() : '';
     const url = typeof page?.url === 'string' ? page.url.trim() : '';
     const platform = typeof page?.platform === 'string' ? page.platform.trim().toLowerCase() : '';
