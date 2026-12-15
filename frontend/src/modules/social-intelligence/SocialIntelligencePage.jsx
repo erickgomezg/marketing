@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Activity, ExternalLink, Facebook, Instagram, LoaderCircle, Music2, Plus, RefreshCw, Store, Users } from 'lucide-react';
+import { Activity, Facebook, Instagram, LoaderCircle, Music2, Plus, RefreshCw, Store, Users } from 'lucide-react';
 import { Card, CardHeading, PageTitle } from '../../components/common/UI.jsx';
 
 const PLATFORMS = [
@@ -208,7 +208,7 @@ export default function SocialIntelligencePage({ user }) {
               <thead><tr><th>NOMBRE</th><th>RED SOCIAL</th><th>URL REGISTRADA</th><th>ESTADO</th></tr></thead>
               <tbody>{pages.map((page) => { const Icon = PLATFORM_ICONS[page.platform] || Activity; return <tr key={page.pageId}>
                 <td><strong>{page.name}</strong></td><td><span className="si-platform-label"><Icon size={15} />{platformLabel(page.platform)}</span></td>
-                <td><a href={page.url} target="_blank" rel="noreferrer">{page.url} <ExternalLink size={11} /></a></td>
+                <td><span className="si-url-text">{page.url}</span></td>
                 <td><span className="si-status">Registrada · sin validar</span></td>
               </tr>; })}</tbody>
             </table></div>}
