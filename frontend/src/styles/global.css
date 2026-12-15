@@ -931,3 +931,28 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   .si-form-footer { align-items:stretch; flex-direction:column; }
   .si-primary-button { width:100%; }
 }
+
+
+.si-commerce-list { display:grid; grid-template-columns:repeat(auto-fill,minmax(220px,1fr)); gap:9px; }
+.si-commerce-choice { display:flex; align-items:center; justify-content:space-between; gap:12px; min-width:0; padding:12px 14px; border:1px solid #e9ebf0; border-radius:10px; color:#4d525c; background:#fff; text-align:left; }
+.si-commerce-choice > span:first-child { display:grid; gap:4px; min-width:0; }
+.si-commerce-choice strong { overflow:hidden; font-size:11px; text-overflow:ellipsis; white-space:nowrap; }
+.si-commerce-choice small,.si-commerce-count { color:#9297a1; font-size:9px; }
+.si-commerce-choice.active { border-color:#8eb5fa; background:#f5f8ff; box-shadow:0 0 0 2px #2773f510; }
+.si-commerce-count { flex:none; padding:5px 7px; border-radius:6px; background:#f3f5f8; }
+.si-platform-label { display:inline-flex; align-items:center; gap:6px; white-space:nowrap; }
+.si-demo-banner { margin:14px 0 9px; padding:9px 12px; border:1px dashed #d7b66a; border-radius:8px; color:#8b6a25; background:#fffaf0; font-size:9px; font-weight:750; letter-spacing:.55px; }
+.si-metrics-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; margin-bottom:12px; }
+.si-demo-metric { display:grid; grid-template-columns:auto 1fr; align-items:center; gap:5px 9px; }
+.si-demo-metric svg { color:#7b8798; }
+.si-demo-metric span { color:#858b96; font-size:10px; }
+.si-demo-metric strong { grid-column:1/-1; color:#303640; font-size:26px; line-height:1.2; }
+.si-demo-metric small { grid-column:1/-1; color:#a0a5ae; font-size:9px; }
+.si-demo-posts { display:grid; gap:0; }
+.si-demo-post { padding:13px 0; border-bottom:1px solid #eff1f4; }
+.si-demo-post:last-child { border-bottom:0; }
+.si-demo-post-top { display:flex; align-items:center; justify-content:space-between; gap:12px; color:#4b515b; font-size:10px; font-weight:650; }
+.si-demo-post-top small { color:#9da2ac; font-size:9px; font-weight:400; }
+.si-demo-post p { margin:8px 0; color:#626873; font-size:11px; line-height:1.5; }
+.si-demo-post-stats { display:flex; gap:16px; color:#9298a3; font-size:9px; }
+@media(max-width:640px) { .si-metrics-grid { grid-template-columns:1fr; } .si-demo-post-top { align-items:flex-start; flex-direction:column; gap:4px; } }
