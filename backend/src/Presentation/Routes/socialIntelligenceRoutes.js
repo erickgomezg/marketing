@@ -44,6 +44,29 @@ export function createSocialIntelligenceRoutes({ authenticate, requireAdministra
     catch (error) { next(error); }
   });
 
+  router.get('/commerces/:commerceId/pages', async (request, response, next) => {
+    if (!UUID_PATTERN.test(request.params.commerceId || '')) return response.status(400).json({ error: 'Comercio inválido.' });
+    try {
+      response.set('Cache-Control','no-store');
+      response.json(await service.listCommercePages({ userId: request.auth.UserId, commerceId: request.params.commerceId }));
+    } catch (error) { next(error); }
+  });
+
+  router.post('/commerces/:commerceId/pages', requireAdministrator, async (request, response, next) => {
+    if (!UUID_PATTERN.test(request.params.commerceId || '')) return response.status(400).json({ error: 'Comercio inválido.' });
+    const { name, url, platform } = request.body || {};
+    if (typeof name !== 'string' || typeof url !== 'string' || typeof platform !== 'string') {
+      return response.status(400).json({ error: 'Ingresa nombre, URL y red social.' });
+    }
+    try {
+      response.status(201).json(await service.registerCommercePage({
+        userId: request.auth.UserId,
+        commerceId: request.params.commerceId,
+        page: { name, url, platform },
+      }));
+    } catch (error) { next(error); }
+  });
+
   router.get('/pages', async (request, response, next) => {
     const businessId = request.query.businessId;
     if (typeof businessId !== 'string' || !UUID_PATTERN.test(businessId)) {
