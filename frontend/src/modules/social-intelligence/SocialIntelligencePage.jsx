@@ -25,13 +25,8 @@ async function api(url, options = {}) {
   if (!response.ok) throw new Error(payload.error || `No se pudo completar la operación (HTTP ${response.status}).`);
   return payload;
 }
-const idOf = (item) => item.BusinessId || item.businessId;
-const nameOf = (item) => item.Name || item.name;
-
 export default function SocialIntelligencePage({ user }) {
   const isAdministrator = user?.role === 'Administrador';
-  const [businesses, setBusinesses] = useState([]);
-  const [businessId, setBusinessId] = useState('');
   const [commerces, setCommerces] = useState([]);
   const [selectedCommerceId, setSelectedCommerceId] = useState('');
   const [pages, setPages] = useState([]);
@@ -49,9 +44,8 @@ export default function SocialIntelligencePage({ user }) {
     () => commerces.find((item) => item.commerceId === selectedCommerceId) || null,
     [commerces, selectedCommerceId],
   );
-  const loadCommerces = useCallback(async (selectedId) => {
-    if (!selectedId) { setCommerces([]); setSelectedCommerceId(''); return; }
-    const list = await api(`/api/social-intelligence/commerces?businessId=${encodeURIComponent(selectedId)}`);
+  const loadCommerces = useCallback(async () => {
+    const list = await api('/api/social-intelligence/commerces');
     const items = Array.isArray(list) ? list : [];
     setCommerces(items);
     setSelectedCommerceId((current) => items.some((item) => item.commerceId === current) ? current : (items[0]?.commerceId || ''));
@@ -68,31 +62,10 @@ export default function SocialIntelligencePage({ user }) {
 
   useEffect(() => {
     let active = true;
-    api('/api/access/businesses').then(async (items) => {
-      if (!Array.isArray(items)) throw new Error('La API no devolvió una lista válida de espacios de trabajo.');
-      if (!active) return;
-      setBusinesses(items);
-      if (items.length) {
-        const selectedId = idOf(items[0]);
-        setBusinessId(selectedId);
-        const list = await api(`/api/social-intelligence/commerces?businessId=${encodeURIComponent(selectedId)}`);
-        if (active) {
-          const rows = Array.isArray(list) ? list : [];
-          setCommerces(rows);
-          setSelectedCommerceId(rows[0]?.commerceId || '');
-        }
-      }
-    }).catch((error) => { if (active) setNotice({ type: 'error', text: error.message }); })
+    loadCommerces().catch((error) => { if (active) setNotice({ type: 'error', text: error.message }); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, []);
-
-  useEffect(() => {
-    if (!businessId) return;
-    let active = true;
-    loadCommerces(businessId).catch((error) => { if (active) setNotice({ type: 'error', text: error.message }); });
-    return () => { active = false; };
-  }, [businessId, loadCommerces]);
+  }, [loadCommerces]);
 
   useEffect(() => { loadPages(selectedCommerceId); }, [selectedCommerceId, loadPages]);
 
@@ -102,19 +75,15 @@ export default function SocialIntelligencePage({ user }) {
       setNotice({ type: 'error', text: 'Escribe el nombre del comercio para continuar.' });
       return;
     }
-    if (!businessId) {
-      setNotice({ type: 'error', text: 'Selecciona un espacio de trabajo antes de crear el comercio.' });
-      return;
-    }
     if (saving) return;
     setSaving(true); setNotice(null);
     try {
       const created = await api('/api/social-intelligence/commerces', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ businessId, name: commerceName.trim(), description: commerceDescription.trim() }),
+        body: JSON.stringify({ name: commerceName.trim(), description: commerceDescription.trim() }),
       });
       setCommerceName(''); setCommerceDescription('');
-      await loadCommerces(businessId);
+      await loadCommerces();
       if (created?.commerceId) setSelectedCommerceId(created.commerceId);
       setNotice({ type: 'success', text: 'Comercio creado correctamente.' });
     } catch (error) { setNotice({ type: 'error', text: error.message }); }
@@ -135,7 +104,6 @@ export default function SocialIntelligencePage({ user }) {
       });
       setPageName(''); setPageUrl('');
       await loadPages(selectedCommerceId);
-      await loadCommerces(businessId);
       setNotice({ type: 'success', text: 'URL registrada. No se ha validado ni consultado la red social.' });
     } catch (error) { setNotice({ type: 'error', text: error.message }); }
     finally { setSaving(false); }
@@ -144,20 +112,12 @@ export default function SocialIntelligencePage({ user }) {
   const selectedPage = pages[0] || null;
   const platformLabel = (value) => PLATFORMS.find((item) => item.value === value)?.label || value;
 
+  if (!isAdministrator) return <div className="page"><h1>Acceso restringido</h1><p>Social Intelligence está disponible únicamente para Administradores.</p></div>;
+
   return <div className="page social-intelligence-page">
     <PageTitle eyebrow="Organización de perfiles sociales" title="Social Intelligence"
       description="Agrupa comercios y registra sus páginas sociales para preparar su análisis."
-      action={<button className="icon-button" type="button" onClick={() => { loadCommerces(businessId); loadPages(selectedCommerceId); }} disabled={loading} aria-label="Actualizar"><RefreshCw size={17} /></button>} />
-    <div className="si-toolbar">
-      <label className="si-business-field">Espacio de trabajo
-        <select value={businessId} onChange={(event) => setBusinessId(event.target.value)} disabled={!businesses.length}>
-          {!businesses.length && <option value="">No hay espacios autorizados</option>}
-          {businesses.map((item) => <option key={idOf(item)} value={idOf(item)}>{nameOf(item)}</option>)}
-        </select>
-      </label>
-      <span className="si-form-help">Selecciona un comercio para administrar sus URLs.</span>
-    </div>
-
+      action={<button className="icon-button" type="button" onClick={() => { loadCommerces(); loadPages(selectedCommerceId); }} disabled={loading} aria-label="Actualizar"><RefreshCw size={17} /></button>} />
     {isAdministrator && <Card className="si-form-card">
       <CardHeading title="Crear comercio" subtitle="Cada comercio agrupa las páginas sociales de una marca." />
       <form onSubmit={createCommerce}>
